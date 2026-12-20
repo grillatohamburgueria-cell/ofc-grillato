@@ -30,6 +30,6 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), politicaDeSeguranca(env.VITE_SUPABASE_URL || SUPABASE_URL_PADRAO)],
     // Sem mapas de código-fonte publicados.
     build: { outDir: 'dist', chunkSizeWarningLimit: 1500, sourcemap: false },
-    test: { environment: 'node', passWithNoTests: true },
+    test: { environment: 'node', passWithNoTests: true, exclude: ['**/node_modules/**', '**/dist/**', '.claude/**'] },
   }
 })
