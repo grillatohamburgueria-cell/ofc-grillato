@@ -77,6 +77,18 @@ async function sincronizar(addItemId?: string) {
   const key = await pluggyKey();
   const cfg = await lerConfig();
   if (addItemId && !cfg.itemIds.includes(addItemId)) cfg.itemIds.push(addItemId);
+  // Também pega conexões feitas pelo Pluggy Connect que não voltaram para a página (comum no celular).
+  try {
+    let after: string | null = null, n = 0;
+    do {
+      const params: Record<string, string> = { clientUserId: "grillato" };
+      if (after) params.after = after;
+      const r = await pget(key, "v2/items", params);
+      for (const it of r.results ?? []) if (it?.id && !cfg.itemIds.includes(it.id)) cfg.itemIds.push(it.id);
+      after = r.next ? new URL(r.next, PLUGGY).searchParams.get("after") : null;
+      n++;
+    } while (after && n < 10);
+  } catch (_) { /* lista de conexões é opcional */ }
 
   const resumo = { itens: cfg.itemIds.length, contas: 0, transacoes: 0, erros: [] as string[] };
   const contasCfg: unknown[] = [];
@@ -85,10 +97,11 @@ async function sincronizar(addItemId?: string) {
   for (const itemId of cfg.itemIds) {
     try {
       const item = await pget(key, `items/${itemId}`).catch(() => null);
-      const banco = item?.connector?.name ?? null;
+      const conector = item?.connector?.name ?? null;
+      const banco = conector && !/meu ?pluggy/i.test(conector) ? conector : null;
       const contas = (await pget(key, "accounts", { itemId })).results ?? [];
       for (const ac of contas) {
-        const nome = ac.marketingName || ac.name || ac.type;
+        const nome = String(ac.marketingName || ac.name || ac.type).replace(/\s*-\s*Institui[çc][ãa]o de Pagamento/i, "").replace(/\s*S\.A\.?/i, "") + (String(ac.subtype).toUpperCase() === "SAVINGS_ACCOUNT" ? " · Poupança" : "");
         const saldo = typeof ac.balance === "number" ? ac.balance : null;
         const { data: conta, error: ec } = await sb
           .from("contas_bancarias")
@@ -121,10 +134,13 @@ async function sincronizar(addItemId?: string) {
         if (ultima?.data) desde.setTime(new Date(ultima.data + "T00:00:00Z").getTime() - 7 * 86400000);
         else desde.setUTCDate(desde.getUTCDate() - 90);
 
-        let page = 1, totalPages = 1;
+        // /v2/transactions com paginação por cursor (o endpoint antigo foi desativado pela Pluggy).
+        let after: string | null = null;
+        let paginas = 0;
         do {
-          const r = await pget(key, "transactions", { accountId: ac.id, from: dia(desde), pageSize: 500, page });
-          totalPages = r.totalPages ?? 1;
+          const params: Record<string, string> = { accountId: ac.id, dateFrom: dia(desde) };
+          if (after) params.after = after;
+          const r = await pget(key, "v2/transactions", params);
           const linhas = (r.results ?? []).map((t: Record<string, any>) => ({
             pluggy_tx_id: t.id,
             conta_bancaria_id: conta.id,
@@ -142,8 +158,9 @@ async function sincronizar(addItemId?: string) {
             if (et) resumo.erros.push(`Extrato ${nome}: ${et.message}`);
             else resumo.transacoes += linhas.length;
           }
-          page++;
-        } while (page <= totalPages);
+          after = r.next ? new URL(r.next, PLUGGY).searchParams.get("after") : null;
+          paginas++;
+        } while (after && paginas < 50);
       }
     } catch (e) {
       resumo.erros.push(`Conexão ${itemId}: ${(e as Error).message}`);
