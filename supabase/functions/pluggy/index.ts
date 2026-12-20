@@ -4,35 +4,32 @@
 // POST { action: "sync", add_item_id? }       → importa contas, saldos e extrato (até 90 dias)
 //
 // Quem pode chamar:
-//   - usuário logado no GRILLATO OS (Authorization: Bearer <jwt>) que não seja operador;
+//   - usuário logado no GRILLATO OS (Authorization: Bearer <jwt>), autorizado e não operador;
 //   - a rotina diária (header x-cron-token igual a configuracoes[pluggy_cron].valor.token), só para "sync".
 //
 // Segredos necessários no Supabase: PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET.
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { consumirLimite, cors, exigirUsuario, iguaisSeguro, ipDe, lerJson, limiteLivre, registrarTentativa, resposta, servico } from "../_shared/seguranca.ts";
 
 const PLUGGY = "https://api.pluggy.ai";
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-token",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (obj: unknown, status = 200) =>
-  new Response(JSON.stringify(obj), { status, headers: { ...cors, "content-type": "application/json" } });
+const EXTRA = "x-cron-token";
+const json = (req: Request, obj: unknown, status = 200) => resposta(req, obj, status, EXTRA);
+const sb = servico();
+const ITEM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-
-async function quemChamou(req: Request): Promise<"usuario" | "cron" | null> {
+async function quemChamou(req: Request): Promise<"usuario" | "cron" | Response> {
   const enviado = req.headers.get("x-cron-token");
   if (enviado) {
+    const ip = ipDe(req);
+    if (!(await limiteLivre(`pluggy_cron:${ip}`, 5, 900))) return json(req, { erro: "Muitas tentativas." }, 429);
     const { data } = await sb.from("configuracoes").select("valor").eq("chave", "pluggy_cron").maybeSingle();
     const token = (data?.valor as Record<string, unknown> | null)?.token;
-    if (typeof token === "string" && token.length >= 32 && enviado === token) return "cron";
+    if (typeof token === "string" && token.length >= 32 && (await iguaisSeguro(enviado, token))) return "cron";
+    await registrarTentativa(`pluggy_cron:${ip}`);
+    return json(req, { erro: "Não autorizado." }, 401);
   }
-  const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!jwt) return null;
-  const { data, error } = await sb.auth.getUser(jwt);
-  if (error || !data.user) return null;
-  if ((data.user.app_metadata as Record<string, unknown>)?.role === "operador") return null;
+  const s = await exigirUsuario(req, { bloquearOperador: true });
+  if (s instanceof Response) return s;
+  if (!(await consumirLimite(`pluggy:${s.user.id}`, 60, 3600))) return json(req, { erro: "Muitas sincronizações seguidas. Aguarde." }, 429);
   return "usuario";
 }
 
@@ -46,7 +43,7 @@ async function pluggyKey(): Promise<string> {
     body: JSON.stringify({ clientId, clientSecret }),
   });
   const t = await r.text();
-  if (!r.ok) throw new Error(`A Pluggy recusou as credenciais (${r.status}): ${t.slice(0, 200)}`);
+  if (!r.ok) { console.error(`pluggy auth ${r.status}: ${t.slice(0, 300)}`); throw new Error(`A Pluggy recusou as credenciais (${r.status}).`); }
   const key = JSON.parse(t)?.apiKey;
   if (!key) throw new Error("A Pluggy não devolveu a chave de acesso.");
   return key;
@@ -55,7 +52,7 @@ async function pluggyKey(): Promise<string> {
 async function pget(key: string, path: string, params: Record<string, string | number> = {}) {
   const qs = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString();
   const r = await fetch(`${PLUGGY}/${path}${qs ? "?" + qs : ""}`, { headers: { "X-API-KEY": key, Accept: "application/json" } });
-  if (!r.ok) throw new Error(`Pluggy ${path} respondeu ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  if (!r.ok) { console.error(`pluggy ${path} ${r.status}: ${(await r.text()).slice(0, 300)}`); throw new Error(`A Pluggy respondeu ${r.status} em ${path.split("?")[0]}.`); }
   return await r.json();
 }
 
@@ -179,29 +176,33 @@ async function sincronizar(addItemId?: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ erro: "Use POST" }, 405);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req, EXTRA) });
+  if (req.method !== "POST") return json(req, { erro: "Use POST" }, 405);
   const quem = await quemChamou(req);
-  if (!quem) return json({ erro: "Não autorizado. Entre no GRILLATO OS com uma conta de gestor." }, 401);
-  const body = await req.json().catch(() => ({}));
+  if (quem instanceof Response) return quem;
+  const body = await lerJson(req, 10_000);
+  if (body instanceof Response) return body;
   try {
     if (body.action === "connect_token") {
-      if (quem !== "usuario") return json({ erro: "Não autorizado" }, 401);
+      if (quem !== "usuario") return json(req, { erro: "Não autorizado" }, 401);
+      const itemId = typeof body.itemId === "string" && ITEM_ID.test(body.itemId) ? body.itemId : undefined;
       const key = await pluggyKey();
       const r = await fetch(`${PLUGGY}/connect_token`, {
         method: "POST",
         headers: { "X-API-KEY": key, "content-type": "application/json" },
-        body: JSON.stringify({ itemId: body.itemId || undefined, options: { clientUserId: "grillato" } }),
+        body: JSON.stringify({ itemId, options: { clientUserId: "grillato" } }),
       });
       const t = await r.text();
-      if (!r.ok) return json({ erro: `A Pluggy não gerou o acesso (${r.status}): ${t.slice(0, 200)}` }, 502);
-      return json({ connectToken: JSON.parse(t).accessToken });
+      if (!r.ok) { console.error(`connect_token ${r.status}: ${t.slice(0, 300)}`); return json(req, { erro: `A Pluggy não gerou o acesso (${r.status}).` }, 502); }
+      return json(req, { connectToken: JSON.parse(t).accessToken });
     }
     if (body.action === "sync") {
-      return json({ ok: true, ...(await sincronizar(typeof body.add_item_id === "string" ? body.add_item_id : undefined)) });
+      const add = typeof body.add_item_id === "string" && ITEM_ID.test(body.add_item_id) ? body.add_item_id : undefined;
+      return json(req, { ok: true, ...(await sincronizar(add)) });
     }
-    return json({ erro: "Ação desconhecida" }, 400);
+    return json(req, { erro: "Ação desconhecida" }, 400);
   } catch (e) {
-    return json({ erro: (e as Error).message }, 500);
+    console.error(e);
+    return json(req, { erro: (e as Error).message }, 500);
   }
 });

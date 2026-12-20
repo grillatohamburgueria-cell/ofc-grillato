@@ -1,15 +1,10 @@
 // ler-boleto: lê a foto (ou PDF escaneado) de um boleto com o Gemini e devolve os dados em JSON.
 // Segredo necessário no Supabase: GEMINI_API_KEY (opcional: GEMINI_MODEL).
-// Exige usuário logado (JWT validado com supabase.auth.getUser) e bloqueia app_metadata.role = 'operador'.
+// Exige usuário logado e autorizado (seguranca.usuarios_autorizados), bloqueia operador,
+// limita a 30 leituras/hora por usuário e não repassa erros internos da IA ao navegador.
 // O app confere a linha digitável devolvida (dígitos verificadores) antes de usar.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
-
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { consumirLimite, erroInterno, exigirUsuario, falha, lerJson, preflight, resposta } from "../_shared/seguranca.ts";
 
 const PROMPT = `Voce le boletos bancarios e contas de consumo brasileiros (luz, agua, telefone, tributos), inclusive fotos tortas ou com reflexo.
 Responda APENAS com um objeto JSON valido, sem markdown e sem comentarios, exatamente neste esquema:
@@ -24,9 +19,6 @@ Responda somente o JSON.`;
 const MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"]);
 const MAX_BASE64 = 14_000_000; // ~10 MB
 
-function json(obj: unknown, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: { ...cors, "content-type": "application/json" } });
-}
 function extractJSON(text: string) {
   if (!text) return null;
   const t = text.trim().replace(/^```(json)?/i, "").replace(/```$/, "").trim();
@@ -50,37 +42,32 @@ function normalizar(p: Record<string, unknown>) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "Use POST." }, 405);
+  const pre = preflight(req);
+  if (pre) return pre;
   try {
-    // 1) Usuário logado e não operador.
-    const auth = req.headers.get("Authorization") ?? "";
-    const jwt = auth.replace(/^Bearer\s+/i, "");
-    if (!jwt) return json({ error: "Faça login para ler boletos." }, 401);
-    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-      global: { headers: { Authorization: `Bearer ${jwt}` } },
-      auth: { persistSession: false },
-    });
-    const { data: u, error: eu } = await supabase.auth.getUser(jwt);
-    if (eu || !u?.user) return json({ error: "Sessão inválida. Entre de novo." }, 401);
-    if ((u.user.app_metadata as Record<string, unknown> | undefined)?.role === "operador") return json({ error: "Sem permissão para o financeiro." }, 403);
+    // 1) Usuário logado, autorizado e não operador; cota por usuário.
+    const sessao = await exigirUsuario(req, { bloquearOperador: true });
+    if (sessao instanceof Response) return sessao;
+    if (!(await consumirLimite(`ia_boleto:${sessao.user.id}`, 30, 3600))) {
+      return resposta(req, falha("Limite de leituras por hora atingido. Tente mais tarde."), 429);
+    }
 
     // 2) Arquivo.
-    const body = await req.json().catch(() => ({} as Record<string, unknown>));
+    const body = await lerJson(req, MAX_BASE64 + 2000);
+    if (body instanceof Response) return body;
     const image_base64 = typeof body.image_base64 === "string" ? body.image_base64 : "";
     const mime = typeof body.mime === "string" && MIMES.has(body.mime) ? body.mime : "image/jpeg";
-    if (!image_base64) return json({ error: "Imagem ausente." }, 400);
-    if (image_base64.length > MAX_BASE64) return json({ error: "Arquivo grande demais (máximo 10 MB)." }, 413);
+    if (!image_base64) return resposta(req, falha("Imagem ausente."), 400);
+    if (image_base64.length > MAX_BASE64) return resposta(req, falha("Arquivo grande demais (máximo 10 MB)."), 413);
 
     // 3) Gemini.
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
-    if (!geminiKey) return json({ error: "Configure o segredo GEMINI_API_KEY no Supabase." }, 500);
+    if (!geminiKey) return resposta(req, falha("A leitura por foto ainda não está configurada no servidor."), 503);
     const envModel = Deno.env.get("GEMINI_MODEL");
     const models = envModel ? [envModel] : ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"];
     let text = "";
-    let lastErr = "";
     for (const model of models) {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
         body: JSON.stringify({
@@ -91,18 +78,17 @@ Deno.serve(async (req: Request) => {
       if (resp.ok) {
         const out = await resp.json();
         text = (out?.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("\n");
-        lastErr = "";
         break;
       }
-      lastErr = `Gemini (${model}) erro ${resp.status}: ${(await resp.text()).slice(0, 200)}`;
+      console.error(`Gemini (${model}) ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
       if (resp.status !== 429 && resp.status !== 404) break;
     }
-    if (!text) return json({ error: lastErr || "A IA não devolveu resposta." }, 502);
+    if (!text) return resposta(req, falha("A IA não conseguiu ler o boleto agora. Tente de novo ou digite a linha."), 502);
 
     const parsed = extractJSON(text);
-    if (!parsed || typeof parsed !== "object") return json({ error: "Não consegui interpretar o retorno da IA." }, 502);
-    return json(normalizar(parsed as Record<string, unknown>), 200);
+    if (!parsed || typeof parsed !== "object") return resposta(req, falha("Não consegui interpretar o retorno da IA."), 502);
+    return resposta(req, normalizar(parsed as Record<string, unknown>), 200);
   } catch (e) {
-    return json({ error: String((e as Error)?.message ?? e) }, 500);
+    return erroInterno(req, e);
   }
 });
