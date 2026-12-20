@@ -1,3 +1,4 @@
+import { GRUPO as GRUPO_EXTRATO } from './classificacao'
 // Implementação do contrato FinanceiroApi (ver src/domain/contratos.ts).
 // Responsável: agente financeiro.
 //
@@ -266,7 +267,7 @@ async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[];
     supabase.from('bi_caixa').select('id, data, tipo, categoria, descricao, valor, conta, origem').gte('data', p.inicio).lte('data', p.fim).then(must),
     supabase.from('contas_a_pagar').select(CAP_COLS).gte('data_pagamento', p.inicio).lte('data_pagamento', p.fim).then(must),
     supabase.from('contas_a_receber').select(CAR_COLS).gte('data_recebimento', p.inicio).lte('data_recebimento', p.fim).then(must),
-    supabase.from('extrato_bancario').select('id, data, descricao, valor, categoria_pluggy, conta_bancaria_id').gte('data', p.inicio).lte('data', p.fim).order('data').then(must),
+    supabase.from('extrato_bancario').select('id, data, descricao, valor, categoria_pluggy, conta_bancaria_id, grupo, categoria').or('grupo.is.null,grupo.neq.transferencia_interna').gte('data', p.inicio).lte('data', p.fim).order('data').then(must),
   ])
   const catById = new Map(cats.map((c) => [c.id, c]))
   const tipoPorNome = new Map(cats.map((c) => [c.nome.toLowerCase(), c.tipo]))
@@ -301,12 +302,16 @@ async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[];
       conta: r.conta, formaPagamento: null, descricao: r.descricao, origem: 'bi_caixa', documento: r.origem === 'recibo_foto' ? 'Foto de recibo' : null, responsavel: null,
     }
   })
-  const mExt: Movimento[] = (ext as { id: string; data: string; descricao: string | null; valor: number; categoria_pluggy: string | null; conta_bancaria_id: string | null }[]).map((r) => ({
-    id: `e-${r.id}`, data: r.data, valor: Number(r.valor), categoria: r.categoria_pluggy,
-    grupo: grupoEspecial(`${r.categoria_pluggy ?? ''} ${r.descricao ?? ''}`) ?? (Number(r.valor) > 0 ? 'receita' : null),
-    conta: r.conta_bancaria_id ? contaNome.get(r.conta_bancaria_id) ?? null : null, formaPagamento: null, descricao: r.descricao,
-    origem: 'extrato_bancario', documento: 'Extrato do banco (Open Finance)', responsavel: null,
-  }))
+  const mExt: Movimento[] = (ext as { id: string; data: string; descricao: string | null; valor: number; categoria_pluggy: string | null; conta_bancaria_id: string | null; grupo: string | null; categoria: string | null }[]).map((r) => {
+    const g = r.grupo ? GRUPO_EXTRATO[r.grupo] : undefined
+    return {
+      id: `e-${r.id}`, data: r.data, valor: Number(r.valor),
+      categoria: g?.nome ?? r.categoria ?? r.categoria_pluggy,
+      grupo: g ? g.diag : grupoEspecial(`${r.categoria_pluggy ?? ''} ${r.descricao ?? ''}`) ?? (Number(r.valor) > 0 ? 'receita' : null),
+      conta: r.conta_bancaria_id ? contaNome.get(r.conta_bancaria_id) ?? null : null, formaPagamento: null, descricao: r.descricao,
+      origem: 'extrato_bancario', documento: 'Extrato do banco (Open Finance)', responsavel: null,
+    }
+  })
   const itens = juntarFontes(mL, mCap, mCar, mBi, mExt)
 
   const lacunas: Lacuna[] = []

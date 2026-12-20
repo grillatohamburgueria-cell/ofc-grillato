@@ -795,13 +795,18 @@ export type Database = {
       }
       extrato_bancario: {
         Row: {
+          categoria: string | null
           categoria_pluggy: string | null
           competencia: string | null
+          confirmado: boolean
           conta_bancaria_id: string | null
           data: string
           descricao: string | null
+          grupo: string | null
           id: string
           importado_em: string
+          origem_classificacao: string | null
+          par_id: string | null
           payload: Json | null
           pluggy_tx_id: string
           saldo_apos: number | null
@@ -811,13 +816,18 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          categoria?: string | null
           categoria_pluggy?: string | null
           competencia?: string | null
+          confirmado?: boolean
           conta_bancaria_id?: string | null
           data: string
           descricao?: string | null
+          grupo?: string | null
           id?: string
           importado_em?: string
+          origem_classificacao?: string | null
+          par_id?: string | null
           payload?: Json | null
           pluggy_tx_id: string
           saldo_apos?: number | null
@@ -826,13 +836,18 @@ export type Database = {
           valor: number
         }
         Update: {
+          categoria?: string | null
           categoria_pluggy?: string | null
           competencia?: string | null
+          confirmado?: boolean
           conta_bancaria_id?: string | null
           data?: string
           descricao?: string | null
+          grupo?: string | null
           id?: string
           importado_em?: string
+          origem_classificacao?: string | null
+          par_id?: string | null
           payload?: Json | null
           pluggy_tx_id?: string
           saldo_apos?: number | null
@@ -2988,6 +3003,34 @@ export type Database = {
         }
         Relationships: []
       }
+      regras_extrato: {
+        Row: {
+          categoria: string | null
+          criado_em: string
+          grupo: string
+          id: string
+          padrao: string
+          sentido: string
+        }
+        ComputedFields: never
+        Insert: {
+          categoria?: string | null
+          criado_em?: string
+          grupo: string
+          id?: string
+          padrao: string
+          sentido?: string
+        }
+        Update: {
+          categoria?: string | null
+          criado_em?: string
+          grupo?: string
+          id?: string
+          padrao?: string
+          sentido?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       bi_kpis_mensais: {
@@ -4220,6 +4263,10 @@ export type Database = {
         }[]
       }
       fn_classificar_cmv_pedido: { Args: { p_id: string }; Returns: string }
+      fn_classificar_extrato: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       fn_confirmar_inventario: {
         Args: { p_justificativa: string; p_sessao: string }
         Returns: {
@@ -4246,6 +4293,7 @@ export type Database = {
         }[]
       }
       fn_importar_evento_anotaai: { Args: { p_evento: string }; Returns: Json }
+      fn_norm_extrato: { Args: { t: string }; Returns: string }
       fn_norm_produto: { Args: { t: string }; Returns: string }
       fn_proximo_codigo_barras: {
         Args: Record<PropertyKey, never>
