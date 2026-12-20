@@ -4,6 +4,7 @@ import { addDays, dateBR, money, today } from '../../../lib/format'
 import { contasESaldos, pagarReceber } from '../api'
 import { AvisoDemo, Lacunas, Rodape } from '../partes'
 import type { SaldoConta } from '../../../domain/contratos'
+import ConectarBanco from '../ConectarBanco'
 
 const ORIGEM: Record<SaldoConta['origem'], { t: string; tone: 'ok' | 'blue' | 'warn' | 'mute' }> = {
   cadastro: { t: 'saldo cadastrado', tone: 'blue' },
@@ -14,7 +15,7 @@ const ORIGEM: Record<SaldoConta['origem'], { t: string; tone: 'ok' | 'blue' | 'w
 
 export default function Contas() {
   const hoje = today()
-  const { data, error, loading } = useAsync(() => contasESaldos(hoje), [hoje])
+  const { data, error, loading, reload } = useAsync(() => contasESaldos(hoje), [hoje])
   const pr = useAsync(() => pagarReceber(hoje, 7), [hoje])
   const comprometido7 = pr.data
     ? [...pr.data.aPagar, ...pr.data.previstos].filter((c) => c.vencimento <= addDays(hoje, 7)).reduce((s, c) => s + c.valor, 0)
@@ -48,6 +49,8 @@ export default function Contas() {
             />
           </div>
 
+          <ConectarBanco conectado={data.saldos.some((s) => s.origem === 'sync_banco')} onAtualizado={reload} />
+
           <Card title="Saldo por conta">
             {data.saldos.length ? (
               <div className="scroll">
@@ -80,7 +83,7 @@ export default function Contas() {
           {data.sincronizacao && data.sincronizacao.contas === 0 && (
             <Notice>
               Existe uma integração de saldo bancário (Open Finance) configurada, mas nenhum banco está conectado a ela
-              ({data.sincronizacao.itensConectados} conexões). O "saldo total" que ela guarda não é um saldo real e não foi usado.
+              ({data.sincronizacao.itensConectados} conexões). Use o botão "Conectar banco" acima.
             </Notice>
           )}
 

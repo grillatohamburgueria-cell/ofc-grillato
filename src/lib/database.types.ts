@@ -585,6 +585,10 @@ export type Database = {
           nome: string
           numero: string | null
           observacoes: string | null
+          pluggy_account_id: string | null
+          pluggy_item_id: string | null
+          saldo_atual: number | null
+          saldo_atualizado_em: string | null
           saldo_inicial: number
           tipo: string | null
           updated_at: string | null
@@ -599,6 +603,10 @@ export type Database = {
           nome: string
           numero?: string | null
           observacoes?: string | null
+          pluggy_account_id?: string | null
+          pluggy_item_id?: string | null
+          saldo_atual?: number | null
+          saldo_atualizado_em?: string | null
           saldo_inicial?: number
           tipo?: string | null
           updated_at?: string | null
@@ -612,6 +620,10 @@ export type Database = {
           nome?: string
           numero?: string | null
           observacoes?: string | null
+          pluggy_account_id?: string | null
+          pluggy_item_id?: string | null
+          saldo_atual?: number | null
+          saldo_atualizado_em?: string | null
           saldo_inicial?: number
           tipo?: string | null
           updated_at?: string | null
@@ -777,6 +789,63 @@ export type Database = {
             columns: ["insumo_id"]
             isOneToOne: false
             referencedRelation: "vw_estoque_alertas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      extrato_bancario: {
+        Row: {
+          categoria_pluggy: string | null
+          competencia: string | null
+          conta_bancaria_id: string | null
+          data: string
+          descricao: string | null
+          id: string
+          importado_em: string
+          payload: Json | null
+          pluggy_tx_id: string
+          saldo_apos: number | null
+          status: string | null
+          tipo: string | null
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          categoria_pluggy?: string | null
+          competencia?: string | null
+          conta_bancaria_id?: string | null
+          data: string
+          descricao?: string | null
+          id?: string
+          importado_em?: string
+          payload?: Json | null
+          pluggy_tx_id: string
+          saldo_apos?: number | null
+          status?: string | null
+          tipo?: string | null
+          valor: number
+        }
+        Update: {
+          categoria_pluggy?: string | null
+          competencia?: string | null
+          conta_bancaria_id?: string | null
+          data?: string
+          descricao?: string | null
+          id?: string
+          importado_em?: string
+          payload?: Json | null
+          pluggy_tx_id?: string
+          saldo_apos?: number | null
+          status?: string | null
+          tipo?: string | null
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "extrato_bancario_conta_bancaria_id_fkey"
+            columns: ["conta_bancaria_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
             referencedColumns: ["id"]
           },
         ]
@@ -4176,6 +4245,8 @@ export type Database = {
           nome: string
         }[]
       }
+      fn_importar_evento_anotaai: { Args: { p_evento: string }; Returns: Json }
+      fn_norm_produto: { Args: { t: string }; Returns: string }
       fn_proximo_codigo_barras: {
         Args: Record<PropertyKey, never>
         Returns: string

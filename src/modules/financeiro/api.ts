@@ -47,10 +47,10 @@ export type LancamentosView = Fontes & {
 const PAGO_CAP = new Set(['pago'])
 const PAGO_CAR = new Set(['recebido'])
 
-type ContaRow = { id: string; nome: string; saldo_inicial: number; ativo: boolean; updated_at: string | null; created_at: string | null }
+type ContaRow = { id: string; nome: string; tipo: string | null; saldo_inicial: number; ativo: boolean; updated_at: string | null; created_at: string | null; pluggy_account_id: string | null; saldo_atual: number | null; saldo_atualizado_em: string | null }
 
 async function lerContasBancarias(): Promise<ContaRow[]> {
-  return must(await supabase.from('contas_bancarias').select('id, nome, saldo_inicial, ativo, updated_at, created_at').eq('ativo', true))
+  return must(await supabase.from('contas_bancarias').select('id, nome, tipo, saldo_inicial, ativo, updated_at, created_at, pluggy_account_id, saldo_atual, saldo_atualizado_em').eq('ativo', true))
 }
 
 /**
@@ -123,6 +123,13 @@ export async function contasESaldos(hoje: string): Promise<ContasView> {
   const fontes = ['contas_bancarias', 'configuracoes (chave pluggy: só saldo e data)']
 
   const saldos: SaldoConta[] = contas.map((c) => {
+    if (c.pluggy_account_id && c.saldo_atual != null) {
+      return {
+        contaId: c.id, conta: c.tipo === 'cartao_credito' ? `${c.nome} (fatura)` : c.nome,
+        saldo: c.tipo === 'cartao_credito' ? -Math.abs(Number(c.saldo_atual)) : Number(c.saldo_atual),
+        atualizadoEm: c.saldo_atualizado_em?.slice(0, 10) ?? null, origem: 'sync_banco',
+      }
+    }
     const saidas = (capPagos as { valor: number; conta_bancaria_id: string | null }[]).filter((p) => p.conta_bancaria_id === c.id).reduce((s, p) => s + Number(p.valor), 0)
     const entradas = (carPagos as { valor: number; conta_bancaria_id: string | null }[]).filter((p) => p.conta_bancaria_id === c.id).reduce((s, p) => s + Number(p.valor), 0)
     const mexeu = saidas !== 0 || entradas !== 0
@@ -146,26 +153,19 @@ export async function contasESaldos(hoje: string): Promise<ContasView> {
   const bancoSync = pluggy && pluggy.itens > 0 && pluggy.contas.length > 0
   if (pluggy) {
     sincronizacao = { itensConectados: pluggy.itens, contas: pluggy.contas.length, atualizadoEm: pluggy.atualizadoEm }
-    if (bancoSync) {
-      for (const c of pluggy.contas) {
-        saldos.push({ contaId: null, conta: `${c.nome} (Open Finance)`, saldo: Number.isFinite(c.saldo) ? c.saldo : null, atualizadoEm: pluggy.atualizadoEm?.slice(0, 10) ?? null, origem: 'sync_banco' })
-      }
-    } else {
+    if (!bancoSync) {
       lacunas.push({
         dado: 'Conexão bancária (Open Finance / Pluggy)',
         impacto: 'A integração existe, mas nenhum banco está conectado. O "saldo total" gravado nela não é um saldo real e não é usado.',
-        comoResolver: 'Conectar a conta do banco na Pluggy e rodar a sincronização de saldo (função sync-saldo).',
+        comoResolver: 'Clicar em "Conectar banco" nesta tela e entrar no banco pelo Open Finance.',
       })
     }
   }
 
-  let saldoConsolidado: number | null = null
-  if (bancoSync) {
-    const bank = pluggy!.contas.filter((c) => c.tipo.toUpperCase() === 'BANK' && Number.isFinite(c.saldo))
-    saldoConsolidado = bank.length ? bank.reduce((s, c) => s + c.saldo, 0) : null
-  } else if (contas.length) {
-    saldoConsolidado = saldos.reduce((s, c) => s + (c.saldo ?? 0), 0)
-  }
+  // Consolidado: só dinheiro disponível. Fatura de cartão aparece na lista, mas não entra na soma.
+  const disponiveis = saldos.filter((s) => !contas.find((c) => c.id === s.contaId && c.tipo === 'cartao_credito'))
+  const saldoConsolidado: number | null = disponiveis.length ? disponiveis.reduce((s, c) => s + (c.saldo ?? 0), 0) : null
+  if (contas.some((c) => c.pluggy_account_id)) fontes.push('contas_bancarias (saldo sincronizado via Open Finance)')
 
   if (!contas.length) {
     lacunas.unshift({
@@ -259,13 +259,14 @@ export async function lancamentos(p: Periodo): Promise<LancamentosView> {
 }
 
 async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[]; lacunas: Lacuna[] }> {
-  const [cats, contas, lanc, bi, cap, car] = await Promise.all([
+  const [cats, contas, lanc, bi, cap, car, ext] = await Promise.all([
     supabase.from('categorias_financeiras').select('id, nome, tipo').then(must),
     supabase.from('contas_bancarias').select('id, nome').then(must),
     supabase.from('lancamentos').select('id, tipo, descricao, valor, data_pagamento, status, categoria_id, origem, referencia_id').gte('data_pagamento', p.inicio).lte('data_pagamento', p.fim).then(must),
     supabase.from('bi_caixa').select('id, data, tipo, categoria, descricao, valor, conta, origem').gte('data', p.inicio).lte('data', p.fim).then(must),
     supabase.from('contas_a_pagar').select(CAP_COLS).gte('data_pagamento', p.inicio).lte('data_pagamento', p.fim).then(must),
     supabase.from('contas_a_receber').select(CAR_COLS).gte('data_recebimento', p.inicio).lte('data_recebimento', p.fim).then(must),
+    supabase.from('extrato_bancario').select('id, data, descricao, valor, categoria_pluggy, conta_bancaria_id').gte('data', p.inicio).lte('data', p.fim).order('data').then(must),
   ])
   const catById = new Map(cats.map((c) => [c.id, c]))
   const tipoPorNome = new Map(cats.map((c) => [c.nome.toLowerCase(), c.tipo]))
@@ -300,7 +301,13 @@ async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[];
       conta: r.conta, formaPagamento: null, descricao: r.descricao, origem: 'bi_caixa', documento: r.origem === 'recibo_foto' ? 'Foto de recibo' : null, responsavel: null,
     }
   })
-  const itens = juntarFontes(mL, mCap, mCar, mBi)
+  const mExt: Movimento[] = (ext as { id: string; data: string; descricao: string | null; valor: number; categoria_pluggy: string | null; conta_bancaria_id: string | null }[]).map((r) => ({
+    id: `e-${r.id}`, data: r.data, valor: Number(r.valor), categoria: r.categoria_pluggy,
+    grupo: grupoEspecial(`${r.categoria_pluggy ?? ''} ${r.descricao ?? ''}`) ?? (Number(r.valor) > 0 ? 'receita' : null),
+    conta: r.conta_bancaria_id ? contaNome.get(r.conta_bancaria_id) ?? null : null, formaPagamento: null, descricao: r.descricao,
+    origem: 'extrato_bancario', documento: 'Extrato do banco (Open Finance)', responsavel: null,
+  }))
+  const itens = juntarFontes(mL, mCap, mCar, mBi, mExt)
 
   const lacunas: Lacuna[] = []
   // Dado parado: último movimento registrado em qualquer fonte, fora do filtro de período.
@@ -309,6 +316,7 @@ async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[];
     supabase.from('bi_caixa').select('d:data').order('data', { ascending: false }).limit(1),
     supabase.from('contas_a_pagar').select('d:data_pagamento').not('data_pagamento', 'is', null).order('data_pagamento', { ascending: false }).limit(1),
     supabase.from('contas_a_receber').select('d:data_recebimento').not('data_recebimento', 'is', null).order('data_recebimento', { ascending: false }).limit(1),
+    supabase.from('extrato_bancario').select('d:data').order('data', { ascending: false }).limit(1),
   ])
   const ultima = ultimas.map((r) => (r.data?.[0] as { d: string | null } | undefined)?.d ?? null).filter((d): d is string => !!d).sort().at(-1) ?? null
   if (ultima && ultima < addDays(today(), -7)) {
@@ -324,7 +332,7 @@ async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[];
       comoResolver: 'Lançar as entradas e saídas ou importar o extrato do banco.',
     })
   }
-  if (!mL.length) lacunas.push({
+  if (!mL.length && !mExt.length) lacunas.push({
     dado: 'Lançamentos de caixa',
     impacto: 'A tabela de lançamentos está vazia no período: entradas de vendas e pagamentos do dia a dia não aparecem.',
     comoResolver: 'Lançar cada entrada e saída (ou importar o extrato do banco) em lancamentos.',
@@ -344,7 +352,7 @@ async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[];
     impacto: 'Sem a conta, não dá para conferir o saldo de cada banco nem achar transferências entre contas.',
     comoResolver: 'Cadastrar as contas bancárias e informar a conta em cada pagamento.',
   })
-  return { itens, fontes: ['lancamentos', 'contas_a_pagar (pagas)', 'contas_a_receber (recebidas)', 'bi_caixa', 'categorias_financeiras'], lacunas }
+  return { itens, fontes: ['lancamentos', 'contas_a_pagar (pagas)', 'contas_a_receber (recebidas)', 'bi_caixa', 'extrato_bancario', 'categorias_financeiras'], lacunas }
 }
 
 // ───────────── contrato ─────────────
