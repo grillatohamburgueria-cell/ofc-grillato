@@ -109,7 +109,7 @@ async function sincronizar(addItemId?: string) {
             {
               pluggy_account_id: ac.id,
               pluggy_item_id: itemId,
-              nome: banco ? `${banco} · ${nome}` : nome,
+              nome: !banco ? nome : nome.toLowerCase().startsWith(banco.toLowerCase()) ? banco + nome.slice(banco.length) : `${banco} · ${nome}`,
               tipo: ac.type === "CREDIT" ? "cartao_credito" : (ac.subtype || "conta_corrente").toLowerCase(),
               banco,
               numero: ac.number ?? null,
