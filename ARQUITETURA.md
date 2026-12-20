@@ -1,0 +1,51 @@
+# GRILLATO OS — arquitetura e regras de trabalho
+
+ERP gerencial da Grillato Hamburgueria. Pergunta central: **quanto a Grillato pode gastar hoje sem comprometer os pagamentos futuros?**
+
+## Stack
+
+- **Front-end:** Vite + React 18 + TypeScript, `HashRouter` (rotas `#/...`), publicado no GitHub Pages em `/ofc-grillato/` pelo workflow `.github/workflows/deploy.yml` a cada push na `main`.
+- **Dados:** Supabase existente (`xyyhydygqxvzqwoyllaj`). Login com as contas já existentes. Tabelas com RLS: só usuário logado lê. Usuários com `app_metadata.role = 'operador'` são bloqueados nas tabelas financeiras.
+- **Tipos do banco:** `src/lib/database.types.ts` (gerado). Use `Tables<'pedidos'>` e `Views<'vw_fluxo_caixa'>` de `src/lib/supabase.ts`.
+- **Gráficos:** `recharts` ou o componente `Bars` (barras HTML simples).
+- **Testes:** `vitest` (`npm test`). Toda regra de cálculo fica em função pura com teste.
+
+## Estrutura
+
+```
+src/
+  app/            casca: rotas, menu, login (diretor geral)
+  ui/             componentes e estilo compartilhados (diretor geral)
+  lib/            supabase, formatação, datas, modo demo, useAsync (diretor geral)
+  domain/         contratos entre áreas (diretor geral)
+  modules/
+    financeiro/   agente financeiro
+    conciliacao/  agente de vendas e conciliação
+    diagnostico/  agente de diagnóstico
+```
+
+Cada área só edita a própria pasta em `src/modules/<area>/`. Mudanças em `app/`, `ui/`, `lib/` ou `domain/` passam pelo diretor geral. Se precisar de um componente novo, crie dentro da sua pasta.
+
+Cada área exporta em `index.tsx` um `AppModule` com suas telas (`routes`). O menu é montado sozinho a partir disso.
+
+## Regras de negócio inegociáveis
+
+1. **Não inventar valores.** Dado ausente é `null` e aparece como "—" com explicação (`<Empty>`), nunca como zero.
+2. **Faturamento ≠ dinheiro disponível.** Venda só vira caixa quando o repasse/recebimento cai na conta.
+3. **Compra ≠ CMV.** Compra entra no estoque; CMV é reconhecido pelo consumo das fichas técnicas dos itens vendidos.
+4. **Toda conclusão mostra a fonte** (`<Source>`: tabelas/visões usadas) e **o que falta** (lacunas).
+5. **Somente leitura no banco nesta etapa.** Nada de INSERT/UPDATE/DELETE/DDL pelo app ou por scripts sem aprovação do diretor geral.
+6. **Repositório público:** nunca commitar dados reais da Grillato, senhas, tokens ou chaves secretas. Dados de exemplo ficam em `src/modules/<area>/demo.ts` e só aparecem no modo demonstração (`?demo`), sempre marcados.
+
+## Modo demonstração
+
+`https://grillatohamburgueria-cell.github.io/ofc-grillato/?demo` abre o sistema sem login, com dados de exemplo. Cada `api.ts` deve checar `isDemo()` (de `src/lib/demo.ts`) e devolver os dados de `demo.ts`. Os dados de exemplo precisam ser coerentes entre áreas: use um mesmo cenário (ver `src/domain/cenario-demo.ts`).
+
+## Banco: o que já existe (resumo)
+
+- Vendas: `pedidos` (canal `ifood`/`anotaai`, subtotal, taxa_entrega, taxa_plataforma, desconto, total, status), `itens_pedido`, `anotaai_eventos`, `bi_vendas_diarias`, `order_costs`, `v_cmv_pedido`.
+- Financeiro: `contas_bancarias` (vazia), `lancamentos` (vazia), `contas_a_pagar`, `contas_a_receber` (vazia), `categorias_financeiras` (tipo: receita, custo_fixo, custo_variavel, operacional, imposto), `bi_caixa`, `plano_custos_fixos`, `plano_premissas` (taxas iFood/direto, metas), visões `vw_fluxo_caixa`, `v_caixa_livre`, `v_dre_periodo`, `vw_resumo_financeiro`, `v_contas_a_pagar_atual`.
+- Estoque/CMV: `insumos`, `movimentacoes_estoque`, `fichas_tecnicas`, `recipe_versions`, `nf_entrada`, `notas_fiscais`, `historico_precos`, `v_cmv_produto`, `v_margem_produto`.
+- Funções RPC `app_*` (dashboard, faturamento, consumo...).
+
+Antes de usar uma tabela ou visão, confira as colunas em `database.types.ts`.
