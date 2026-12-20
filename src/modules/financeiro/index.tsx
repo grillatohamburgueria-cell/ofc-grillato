@@ -5,6 +5,7 @@ import Lancamentos from './telas/Lancamentos'
 import PagarReceber from './telas/PagarReceber'
 import Fluxo from './telas/Fluxo'
 import Classificar from './telas/Classificar'
+import Importar from './telas/Importar'
 
 const comCss = (el: JSX.Element) => <><FinCss />{el}</>
 
@@ -16,6 +17,7 @@ const mod: AppModule = {
     { path: 'financeiro/contas', label: 'Contas e saldos', element: comCss(<Contas />) },
     { path: 'financeiro/lancamentos', label: 'Lançamentos', element: comCss(<Lancamentos />) },
     { path: 'financeiro/classificar', label: 'Classificar extrato', element: comCss(<Classificar />) },
+    { path: 'financeiro/importar', label: 'Importar extrato', element: comCss(<Importar />) },
     { path: 'financeiro/pagar-receber', label: 'Pagar e receber', element: comCss(<PagarReceber />) },
     { path: 'financeiro/fluxo', label: 'Fluxo de caixa', element: comCss(<Fluxo />) },
   ],

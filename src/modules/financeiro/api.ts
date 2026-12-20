@@ -124,11 +124,11 @@ export async function contasESaldos(hoje: string): Promise<ContasView> {
   const fontes = ['contas_bancarias', 'configuracoes (chave pluggy: só saldo e data)']
 
   const saldos: SaldoConta[] = contas.map((c) => {
-    if (c.pluggy_account_id && c.saldo_atual != null) {
+    if (c.saldo_atual != null) {
       return {
         contaId: c.id, conta: `${c.tipo === 'cartao_credito' ? `${c.nome} (fatura)` : c.nome}${c.pessoal ? ' · pessoal' : ''}`,
         saldo: c.tipo === 'cartao_credito' ? -Math.abs(Number(c.saldo_atual)) : Number(c.saldo_atual),
-        atualizadoEm: c.saldo_atualizado_em?.slice(0, 10) ?? null, origem: 'sync_banco',
+        atualizadoEm: c.saldo_atualizado_em?.slice(0, 10) ?? null, origem: c.pluggy_account_id ? 'sync_banco' : 'cadastro',
       }
     }
     const saidas = (capPagos as { valor: number; conta_bancaria_id: string | null }[]).filter((p) => p.conta_bancaria_id === c.id).reduce((s, p) => s + Number(p.valor), 0)
