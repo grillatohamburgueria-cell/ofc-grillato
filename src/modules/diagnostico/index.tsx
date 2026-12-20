@@ -1,17 +1,18 @@
 import type { AppModule } from '../../app/types'
-import { PageHead, Empty } from '../../ui/components'
-
-const Placeholder = ({ t }: { t: string }) => (
-  <>
-    <PageHead title={t} sub="Em construção." />
-    <Empty>Esta tela está sendo construída.</Empty>
-  </>
-)
+import Painel from './Painel'
+import Buraco from './Buraco'
+import Alertas from './Alertas'
+import CausaRaiz from './CausaRaiz'
 
 const mod: AppModule = {
   id: 'diagnostico',
   section: 'Diagnóstico',
   order: 0,
-  routes: [{ path: "", label: "Diagnóstico financeiro", element: <Placeholder t="Diagnóstico financeiro" /> }],
+  routes: [
+    { path: '', label: 'Diagnóstico financeiro', element: <Painel /> },
+    { path: 'diagnostico/buraco', label: 'Buraco de caixa', element: <Buraco /> },
+    { path: 'diagnostico/alertas', label: 'Alertas', element: <Alertas /> },
+    { path: 'diagnostico/causa-raiz', label: 'Causa raiz', element: <CausaRaiz /> },
+  ],
 }
 export default mod
