@@ -3,7 +3,7 @@ import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHead, Stat } from '.
 import { useAsync } from '../../../lib/useAsync'
 import { dateBR, money, percent } from '../../../lib/format'
 import { isDemo } from '../../../lib/demo'
-import { agrupar, classificar, GRUPO, GRUPOS, lerExtrato, type Item, type Linha } from '../classificacao'
+import { agrupar, classificar, GRUPO, GRUPOS, GRUPOS_DESPESA_EMPRESA, lerExtrato, type Item, type Linha } from '../classificacao'
 
 // Dados de exemplo (inventados) para o modo demonstração.
 const DEMO: Linha[] = ([
@@ -15,10 +15,10 @@ const DEMO: Linha[] = ([
   ['TARIFA PACOTE DE SERVICOS', -23.7, 'tarifa', 'usuario'],
 ] as [string, number, string | null, Linha['origem_classificacao']][]).map(([d, v, g, o], i) => ({
   id: `demo-${i}`, data: `2026-12-${String(10 + i).padStart(2, '0')}`, descricao: d, valor: v, grupo: g, origem_classificacao: o,
-  confirmado: o === 'usuario', categoria_pluggy: null, conta: 'Banco principal',
+  confirmado: o === 'usuario', categoria_pluggy: null, conta: 'Banco principal', pessoal: false, par: false,
 }))
 
-type Filtro = 'pendentes' | 'sugeridos' | 'confirmados'
+type Filtro = 'pendentes' | 'sugeridos' | 'confirmados' | 'pessoal'
 
 /** Nome legível da contraparte: trecho depois do último "|", sem números soltos. */
 function nomeDe(it: Item): string {
@@ -36,14 +36,19 @@ export default function Classificar() {
   const [salvando, setSalvando] = useState<string | null>(null)
   const [erro, setErro] = useState<string>()
 
-  const itens = useMemo(() => agrupar((data ?? []).filter((l) => l.grupo !== 'transferencia_interna' || l.origem_classificacao === 'usuario')), [data])
-  const linhas = data ?? []
+  const empresa = useMemo(() => (data ?? []).filter((l) => !l.pessoal), [data])
+  const itens = useMemo(() => agrupar(empresa.filter((l) => l.grupo !== 'transferencia_interna' || l.origem_classificacao === 'usuario')), [empresa])
+  // Conta pessoal: só as saídas que não são transferência para a empresa. O dono marca o que foi da Grillato.
+  const itensPessoais = useMemo(() => agrupar((data ?? []).filter((l) => l.pessoal && !l.par && l.valor < 0)), [data])
+  const bancadoSocio = (data ?? []).filter((l) => l.pessoal && l.grupo && GRUPOS_DESPESA_EMPRESA.includes(l.grupo)).reduce((s, l) => s - l.valor, 0)
+  const aportes = (data ?? []).filter((l) => !l.pessoal && l.grupo === 'aporte_socio').reduce((s, l) => s + l.valor, 0)
+  const linhas = empresa
   const valorTotal = linhas.filter((l) => l.grupo !== 'transferencia_interna').reduce((s, l) => s + Math.abs(l.valor), 0)
   const valorConfirmado = linhas.filter((l) => l.confirmado && l.grupo !== 'transferencia_interna').reduce((s, l) => s + Math.abs(l.valor), 0)
   const transferencias = linhas.filter((l) => l.grupo === 'transferencia_interna' && l.origem_classificacao === 'transferencia').length
   const progresso = valorTotal ? valorConfirmado / valorTotal : 0
 
-  const visiveis = itens.filter((it) =>
+  const visiveis = filtro === 'pessoal' ? itensPessoais : itens.filter((it) =>
     filtro === 'confirmados' ? it.status === 'confirmado' : filtro === 'sugeridos' ? it.status === 'sugerido' : it.status !== 'confirmado',
   )
 
@@ -89,7 +94,7 @@ export default function Classificar() {
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
               <div className="tabs" role="tablist" style={{ margin: 0 }}>
-                {([['pendentes', 'Para revisar'], ['sugeridos', 'Só sugestões'], ['confirmados', 'Já classificados']] as [Filtro, string][]).map(([f, t]) => (
+                {([['pendentes', 'Para revisar'], ['sugeridos', 'Só sugestões'], ['confirmados', 'Já classificados'], ['pessoal', 'Conta pessoal']] as [Filtro, string][]).map(([f, t]) => (
                   <button key={f} role="tab" aria-selected={filtro === f} onClick={() => setFiltro(f)}>{t}</button>
                 ))}
               </div>
@@ -99,6 +104,13 @@ export default function Classificar() {
               </label>
             </div>
 
+            {filtro === 'pessoal' && (
+              <Notice tone="info">
+                Conta pessoal: fica fora do saldo da Grillato. Marque aqui o que você pagou <b>para a empresa</b> com o seu dinheiro
+                (fornecedor, boleto, motoboy…): entra no diagnóstico como despesa bancada pelo sócio.
+                Até agora: {money(bancadoSocio)} em despesas da empresa pagas pela conta pessoal e {money(aportes)} transferidos da conta pessoal para a empresa.
+              </Notice>
+            )}
             {visiveis.length === 0 ? (
               <Empty>{filtro === 'confirmados' ? 'Nada confirmado ainda.' : 'Tudo classificado. O diagnóstico já está usando esses grupos.'}</Empty>
             ) : (
@@ -106,8 +118,11 @@ export default function Classificar() {
                 {visiveis.map((it) => {
                   const k = `${it.sentido}|${it.chave}`
                   const sug = it.sugestao ? GRUPO[it.sugestao] : null
-                  const opcoes = GRUPOS.filter((g) => g.sentido === 'ambos' || g.sentido === it.sentido)
-                  const abertoAqui = aberto === k || (it.status === 'sem_grupo' && aberto === null && visiveis.indexOf(it) === 0)
+                  const pessoalAqui = filtro === 'pessoal'
+                  const opcoes = pessoalAqui
+                    ? GRUPOS.filter((g) => g.id === 'conta_pessoal' || GRUPOS_DESPESA_EMPRESA.includes(g.id))
+                    : GRUPOS.filter((g) => (g.sentido === 'ambos' || g.sentido === it.sentido) && g.id !== 'conta_pessoal')
+                  const abertoAqui = aberto === k || (!pessoalAqui && it.status === 'sem_grupo' && aberto === null && visiveis.indexOf(it) === 0)
                   return (
                     <Card key={k} className={`cl-item ${it.status}`}>
                       <div className="cl-topo">
@@ -122,14 +137,17 @@ export default function Classificar() {
                         <div className={`cl-valor ${it.total < 0 ? 'neg' : 'pos'}`}>{money(it.total)}</div>
                       </div>
                       <div className="cl-acoes">
-                        {sug && it.status !== 'confirmado' && (
+                        {pessoalAqui && sug && (
+                          <Badge tone={sug.id === 'conta_pessoal' ? 'mute' : 'warn'}>{sug.id === 'conta_pessoal' ? 'Pessoal' : `Da Grillato: ${sug.nome}`}</Badge>
+                        )}
+                        {!pessoalAqui && sug && it.status !== 'confirmado' && (
                           <button className="btn" disabled={salvando === k} onClick={() => escolher(it, sug.id)}>
                             {salvando === k ? 'Salvando…' : `Confirmar: ${sug.nome}`}
                           </button>
                         )}
-                        {it.status === 'confirmado' && sug && <Badge tone={sug.tom}>{sug.nome}</Badge>}
+                        {!pessoalAqui && it.status === 'confirmado' && sug && <Badge tone={sug.tom}>{sug.nome}</Badge>}
                         <button className="btn ghost" onClick={() => setAberto(abertoAqui ? '' : k)} disabled={salvando === k}>
-                          {it.status === 'sem_grupo' ? 'Escolher grupo' : 'Trocar'}
+                          {pessoalAqui ? 'Foi da Grillato?' : it.status === 'sem_grupo' ? 'Escolher grupo' : 'Trocar'}
                         </button>
                       </div>
                       {abertoAqui && (

@@ -1,4 +1,4 @@
-import { GRUPO as GRUPO_EXTRATO } from './classificacao'
+import { GRUPO as GRUPO_EXTRATO, GRUPOS_DESPESA_EMPRESA } from './classificacao'
 // Implementação do contrato FinanceiroApi (ver src/domain/contratos.ts).
 // Responsável: agente financeiro.
 //
@@ -48,10 +48,10 @@ export type LancamentosView = Fontes & {
 const PAGO_CAP = new Set(['pago'])
 const PAGO_CAR = new Set(['recebido'])
 
-type ContaRow = { id: string; nome: string; tipo: string | null; saldo_inicial: number; ativo: boolean; updated_at: string | null; created_at: string | null; pluggy_account_id: string | null; saldo_atual: number | null; saldo_atualizado_em: string | null }
+type ContaRow = { id: string; nome: string; tipo: string | null; saldo_inicial: number; ativo: boolean; updated_at: string | null; created_at: string | null; pluggy_account_id: string | null; saldo_atual: number | null; saldo_atualizado_em: string | null; pessoal: boolean }
 
 async function lerContasBancarias(): Promise<ContaRow[]> {
-  return must(await supabase.from('contas_bancarias').select('id, nome, tipo, saldo_inicial, ativo, updated_at, created_at, pluggy_account_id, saldo_atual, saldo_atualizado_em').eq('ativo', true))
+  return must(await supabase.from('contas_bancarias').select('id, nome, tipo, saldo_inicial, ativo, updated_at, created_at, pluggy_account_id, saldo_atual, saldo_atualizado_em, pessoal').eq('ativo', true))
 }
 
 /**
@@ -126,7 +126,7 @@ export async function contasESaldos(hoje: string): Promise<ContasView> {
   const saldos: SaldoConta[] = contas.map((c) => {
     if (c.pluggy_account_id && c.saldo_atual != null) {
       return {
-        contaId: c.id, conta: c.tipo === 'cartao_credito' ? `${c.nome} (fatura)` : c.nome,
+        contaId: c.id, conta: `${c.tipo === 'cartao_credito' ? `${c.nome} (fatura)` : c.nome}${c.pessoal ? ' · pessoal' : ''}`,
         saldo: c.tipo === 'cartao_credito' ? -Math.abs(Number(c.saldo_atual)) : Number(c.saldo_atual),
         atualizadoEm: c.saldo_atualizado_em?.slice(0, 10) ?? null, origem: 'sync_banco',
       }
@@ -164,7 +164,8 @@ export async function contasESaldos(hoje: string): Promise<ContasView> {
   }
 
   // Consolidado: só dinheiro disponível. Fatura de cartão aparece na lista, mas não entra na soma.
-  const disponiveis = saldos.filter((s) => !contas.find((c) => c.id === s.contaId && c.tipo === 'cartao_credito'))
+  // Contas pessoais do sócio também ficam fora: aparecem na lista, mas não são dinheiro da Grillato.
+  const disponiveis = saldos.filter((s) => !contas.find((c) => c.id === s.contaId && (c.tipo === 'cartao_credito' || c.pessoal)))
   const saldoConsolidado: number | null = disponiveis.length ? disponiveis.reduce((s, c) => s + (c.saldo ?? 0), 0) : null
   if (contas.some((c) => c.pluggy_account_id)) fontes.push('contas_bancarias (saldo sincronizado via Open Finance)')
 
@@ -262,12 +263,12 @@ export async function lancamentos(p: Periodo): Promise<LancamentosView> {
 async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[]; lacunas: Lacuna[] }> {
   const [cats, contas, lanc, bi, cap, car, ext] = await Promise.all([
     supabase.from('categorias_financeiras').select('id, nome, tipo').then(must),
-    supabase.from('contas_bancarias').select('id, nome').then(must),
+    supabase.from('contas_bancarias').select('id, nome, pessoal').then(must),
     supabase.from('lancamentos').select('id, tipo, descricao, valor, data_pagamento, status, categoria_id, origem, referencia_id').gte('data_pagamento', p.inicio).lte('data_pagamento', p.fim).then(must),
     supabase.from('bi_caixa').select('id, data, tipo, categoria, descricao, valor, conta, origem').gte('data', p.inicio).lte('data', p.fim).then(must),
     supabase.from('contas_a_pagar').select(CAP_COLS).gte('data_pagamento', p.inicio).lte('data_pagamento', p.fim).then(must),
     supabase.from('contas_a_receber').select(CAR_COLS).gte('data_recebimento', p.inicio).lte('data_recebimento', p.fim).then(must),
-    supabase.from('extrato_bancario').select('id, data, descricao, valor, categoria_pluggy, conta_bancaria_id, grupo, categoria').or('grupo.is.null,grupo.neq.transferencia_interna').gte('data', p.inicio).lte('data', p.fim).order('data').then(must),
+    supabase.from('extrato_bancario').select('id, data, descricao, valor, categoria_pluggy, conta_bancaria_id, grupo, categoria').or('grupo.is.null,grupo.not.in.(transferencia_interna,conta_pessoal)').gte('data', p.inicio).lte('data', p.fim).order('data').then(must),
   ])
   const catById = new Map(cats.map((c) => [c.id, c]))
   const tipoPorNome = new Map(cats.map((c) => [c.nome.toLowerCase(), c.tipo]))
@@ -302,15 +303,25 @@ async function lerMovimentos(p: Periodo): Promise<Fontes & { itens: Movimento[];
       conta: r.conta, formaPagamento: null, descricao: r.descricao, origem: 'bi_caixa', documento: r.origem === 'recibo_foto' ? 'Foto de recibo' : null, responsavel: null,
     }
   })
-  const mExt: Movimento[] = (ext as { id: string; data: string; descricao: string | null; valor: number; categoria_pluggy: string | null; conta_bancaria_id: string | null; grupo: string | null; categoria: string | null }[]).map((r) => {
+  const contaPessoal = new Set(contas.filter((c) => c.pessoal).map((c) => c.id))
+  const mExt: Movimento[] = (ext as { id: string; data: string; descricao: string | null; valor: number; categoria_pluggy: string | null; conta_bancaria_id: string | null; grupo: string | null; categoria: string | null }[]).flatMap((r) => {
     const g = r.grupo ? GRUPO_EXTRATO[r.grupo] : undefined
-    return {
+    const pessoal = !!r.conta_bancaria_id && contaPessoal.has(r.conta_bancaria_id)
+    // Conta pessoal: só entra o que foi despesa da Grillato paga pelo sócio.
+    if (pessoal && !(r.grupo && GRUPOS_DESPESA_EMPRESA.includes(r.grupo))) return []
+    const conta = r.conta_bancaria_id ? contaNome.get(r.conta_bancaria_id) ?? null : null
+    const mov: Movimento = {
       id: `e-${r.id}`, data: r.data, valor: Number(r.valor),
       categoria: g?.nome ?? r.categoria ?? r.categoria_pluggy,
       grupo: g ? g.diag : grupoEspecial(`${r.categoria_pluggy ?? ''} ${r.descricao ?? ''}`) ?? (Number(r.valor) > 0 ? 'receita' : null),
-      conta: r.conta_bancaria_id ? contaNome.get(r.conta_bancaria_id) ?? null : null, formaPagamento: null, descricao: r.descricao,
+      conta: pessoal ? `${conta ?? 'Conta pessoal'} (pago pelo sócio)` : conta, formaPagamento: null, descricao: r.descricao,
       origem: 'extrato_bancario', documento: 'Extrato do banco (Open Finance)', responsavel: null,
     }
+    if (!pessoal) return [mov]
+    // O sócio bancou a despesa: o dinheiro entrou na Grillato pela mão dele no mesmo dia.
+    return [mov, {
+      ...mov, id: `${mov.id}-aporte`, valor: Math.abs(mov.valor), grupo: 'aporte', categoria: 'Dinheiro do sócio (pagou despesa da Grillato)',
+    }]
   })
   const itens = juntarFontes(mL, mCap, mCar, mBi, mExt)
 

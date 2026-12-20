@@ -585,6 +585,7 @@ export type Database = {
           nome: string
           numero: string | null
           observacoes: string | null
+          pessoal: boolean
           pluggy_account_id: string | null
           pluggy_item_id: string | null
           saldo_atual: number | null
@@ -603,6 +604,7 @@ export type Database = {
           nome: string
           numero?: string | null
           observacoes?: string | null
+          pessoal?: boolean
           pluggy_account_id?: string | null
           pluggy_item_id?: string | null
           saldo_atual?: number | null
@@ -620,6 +622,7 @@ export type Database = {
           nome?: string
           numero?: string | null
           observacoes?: string | null
+          pessoal?: boolean
           pluggy_account_id?: string | null
           pluggy_item_id?: string | null
           saldo_atual?: number | null

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { agrupar, chaveDe, normalizar, type Linha } from './classificacao'
 
 const l = (id: string, descricao: string, valor: number, extra: Partial<Linha> = {}): Linha => ({
-  id, data: '2026-11-10', descricao, valor, grupo: null, origem_classificacao: null, confirmado: false, categoria_pluggy: null, conta: 'Banco X', ...extra,
+  id, data: '2026-11-10', descricao, valor, grupo: null, origem_classificacao: null, confirmado: false, categoria_pluggy: null, conta: 'Banco X', pessoal: false, par: false, ...extra,
 })
 
 describe('normalização e chave', () => {

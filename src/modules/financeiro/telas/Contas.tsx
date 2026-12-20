@@ -5,6 +5,21 @@ import { contasESaldos, pagarReceber } from '../api'
 import { AvisoDemo, Lacunas, Rodape } from '../partes'
 import type { SaldoConta } from '../../../domain/contratos'
 import ConectarBanco from '../ConectarBanco'
+import { useState } from 'react'
+import { supabase } from '../../../lib/supabase'
+import { isDemo } from '../../../lib/demo'
+
+/** Marca a conta como pessoal do sócio (fica fora do caixa) ou como da Grillato, e reclassifica o extrato. */
+async function marcarPessoal(contaId: string, pessoal: boolean) {
+  const { error } = await supabase.from('contas_bancarias').update({ pessoal }).eq('id', contaId)
+  if (error) throw new Error(error.message)
+  if (!pessoal) {
+    // Volta a ser da empresa: libera as movimentações para nova classificação.
+    await supabase.from('extrato_bancario').update({ grupo: null, categoria: null, origem_classificacao: null, confirmado: false, par_id: null })
+      .eq('conta_bancaria_id', contaId).eq('origem_classificacao', 'pessoal')
+  }
+  await supabase.rpc('fn_classificar_extrato')
+}
 
 const ORIGEM: Record<SaldoConta['origem'], { t: string; tone: 'ok' | 'blue' | 'warn' | 'mute' }> = {
   cadastro: { t: 'saldo cadastrado', tone: 'blue' },
@@ -16,6 +31,17 @@ const ORIGEM: Record<SaldoConta['origem'], { t: string; tone: 'ok' | 'blue' | 'w
 export default function Contas() {
   const hoje = today()
   const { data, error, loading, reload } = useAsync(() => contasESaldos(hoje), [hoje])
+  const demo = isDemo()
+  const flags = useAsync(async () => {
+    if (demo) return new Map<string, boolean>()
+    const { data } = await supabase.from('contas_bancarias').select('id, pessoal')
+    return new Map((data ?? []).map((c) => [c.id, c.pessoal]))
+  }, [demo, data])
+  const [mudando, setMudando] = useState<string | null>(null)
+  async function alternar(id: string, pessoal: boolean) {
+    setMudando(id)
+    try { await marcarPessoal(id, pessoal); reload() } finally { setMudando(null) }
+  }
   const pr = useAsync(() => pagarReceber(hoje, 7), [hoje])
   const comprometido7 = pr.data
     ? [...pr.data.aPagar, ...pr.data.previstos].filter((c) => c.vencimento <= addDays(hoje, 7)).reduce((s, c) => s + c.valor, 0)
@@ -55,18 +81,30 @@ export default function Contas() {
             {data.saldos.length ? (
               <div className="scroll">
                 <table>
-                  <thead><tr><th>Conta</th><th>Origem do saldo</th><th>Atualizado em</th><th className="r">Saldo</th></tr></thead>
+                  <thead><tr><th>Conta</th><th>Origem do saldo</th><th>Atualizado em</th><th>De quem é</th><th className="r">Saldo</th></tr></thead>
                   <tbody>
                     {data.saldos.map((s) => (
                       <tr key={`${s.contaId}-${s.conta}`}>
                         <td>{s.conta}</td>
                         <td><Badge tone={ORIGEM[s.origem].tone}>{ORIGEM[s.origem].t}</Badge></td>
                         <td>{dateBR(s.atualizadoEm)}</td>
+                        <td>
+                          {s.contaId && flags.data?.has(s.contaId) ? (
+                            <button
+                              className={`btn ghost`} style={{ minHeight: 32, padding: '0 10px', fontSize: 13 }}
+                              disabled={mudando === s.contaId}
+                              title={flags.data.get(s.contaId) ? 'Conta pessoal: fora do caixa da Grillato. Clique para marcar como da empresa.' : 'Conta da Grillato. Clique para marcar como pessoal.'}
+                              onClick={() => alternar(s.contaId!, !flags.data!.get(s.contaId!))}
+                            >
+                              {mudando === s.contaId ? '…' : flags.data.get(s.contaId) ? 'Pessoal' : 'Grillato'}
+                            </button>
+                          ) : '—'}
+                        </td>
                         <td className={`r ${s.saldo != null && s.saldo < 0 ? 'fin-neg' : ''}`}>{money(s.saldo)}</td>
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot><tr><th colSpan={3}>Consolidado</th><th className="r">{money(data.saldoConsolidado)}</th></tr></tfoot>
+                  <tfoot><tr><th colSpan={4}>Consolidado da Grillato (sem contas pessoais e faturas)</th><th className="r">{money(data.saldoConsolidado)}</th></tr></tfoot>
                 </table>
               </div>
             ) : (

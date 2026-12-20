@@ -34,7 +34,11 @@ export const GRUPOS: Grupo[] = [
   { id: 'retirada_socio', nome: 'Retirada do sócio', dica: 'Dinheiro que saiu para você', sentido: 'saida', diag: 'retirada', tom: 'red' },
   { id: 'pessoal', nome: 'Gasto pessoal', dica: 'Roupa, restaurante, posto, pedágio', sentido: 'saida', diag: 'retirada', tom: 'red' },
   { id: 'transferencia_interna', nome: 'Entre contas da Grillato', dica: 'Não é gasto: só mudou de conta', sentido: 'ambos', diag: null, tom: 'mute' },
+  { id: 'conta_pessoal', nome: 'Pessoal (não é da Grillato)', dica: 'Gasto ou entrada só sua', sentido: 'ambos', diag: null, tom: 'mute' },
 ]
+
+/** Grupos que, pagos pela conta pessoal, contam como despesa da Grillato bancada pelo sócio. */
+export const GRUPOS_DESPESA_EMPRESA = ['insumos', 'embalagens', 'entregas', 'folha', 'custo_fixo', 'marketing', 'divida', 'imposto', 'equipamentos']
 export const GRUPO = Object.fromEntries(GRUPOS.map((g) => [g.id, g])) as Record<string, Grupo>
 
 export type Linha = {
@@ -47,6 +51,10 @@ export type Linha = {
   confirmado: boolean
   categoria_pluggy: string | null
   conta: string | null
+  /** Movimentação de conta marcada como pessoal do sócio. */
+  pessoal: boolean
+  /** Faz par com outra movimentação (transferência entre contas). */
+  par: boolean
 }
 
 export type Item = {
@@ -103,14 +111,21 @@ export function agrupar(linhas: Linha[]): Item[] {
 }
 
 export async function lerExtrato(): Promise<Linha[]> {
-  const contas = must(await supabase.from('contas_bancarias').select('id, nome'))
+  const contas = must(await supabase.from('contas_bancarias').select('id, nome, pessoal'))
   const nome = new Map(contas.map((c) => [c.id, c.nome]))
+  const pessoal = new Set(contas.filter((c) => c.pessoal).map((c) => c.id))
   const out: Linha[] = []
   for (let de = 0; de < 20000; de += 1000) {
     const lote = must(await supabase.from('extrato_bancario')
-      .select('id, data, descricao, valor, grupo, origem_classificacao, confirmado, categoria_pluggy, conta_bancaria_id')
+      .select('id, data, descricao, valor, grupo, origem_classificacao, confirmado, categoria_pluggy, conta_bancaria_id, par_id')
       .order('data', { ascending: false }).range(de, de + 999))
-    for (const r of lote) out.push({ ...r, valor: Number(r.valor), conta: r.conta_bancaria_id ? nome.get(r.conta_bancaria_id) ?? null : null } as Linha)
+    for (const r of lote) {
+      const { par_id, conta_bancaria_id, ...resto } = r
+      out.push({
+        ...resto, valor: Number(r.valor), conta: conta_bancaria_id ? nome.get(conta_bancaria_id) ?? null : null,
+        pessoal: !!conta_bancaria_id && pessoal.has(conta_bancaria_id), par: !!par_id,
+      } as Linha)
+    }
     if (lote.length < 1000) break
   }
   return out
@@ -126,7 +141,7 @@ export async function classificar(item: Item, grupo: string, lembrar: boolean) {
       .in('id', ids.slice(i, i + 200))
     if (error) throw new Error(error.message)
   }
-  if (lembrar && item.chave.length >= 4 && grupo !== 'transferencia_interna') {
+  if (lembrar && item.chave.length >= 4 && grupo !== 'transferencia_interna' && grupo !== 'conta_pessoal') {
     const { error } = await supabase.from('regras_extrato')
       .upsert({ padrao: item.chave, sentido: item.sentido, grupo, categoria: g?.nome ?? grupo }, { onConflict: 'padrao,sentido' })
     if (error) throw new Error(error.message)
