@@ -16,7 +16,12 @@ export default function NovaSenha() {
     setError(undefined)
     const { error } = await supabase.auth.updateUser({ password: senha })
     setBusy(false)
-    if (error) return setError(error.message)
+    if (error) {
+      if (error.code === 'same_password') return setError('A nova senha precisa ser diferente da anterior.')
+      if (error.code === 'weak_password') return setError('Senha muito fraca. Use uma frase longa ou misture letras, números e símbolos.')
+      if (error.code === 'insufficient_aal') return setError('Digite antes o código de duas etapas. Recarregue a página.')
+      return setError('Não foi possível salvar a nova senha. Peça um novo link e tente de novo.')
+    }
     fimRecuperacao()
     location.hash = '#/'
   }

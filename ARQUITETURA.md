@@ -49,3 +49,13 @@ Cada área exporta em `index.tsx` um `AppModule` com suas telas (`routes`). O me
 - Funções RPC `app_*` (dashboard, faturamento, consumo...).
 
 Antes de usar uma tabela ou visão, confira as colunas em `database.types.ts`.
+
+## Segurança do site (navegador)
+
+- **Configuração:** `src/lib/seguranca.config.ts` (CAPTCHA, minutos de inatividade). Nada ali é segredo.
+- **Login:** mensagens genéricas (não revelam se o e-mail existe) e freio progressivo de tentativas (`src/lib/tentativas.ts`, guarda só um hash do e-mail). É uma camada a mais: o limite de verdade é o do Supabase (Authentication → Rate Limits) e o CAPTCHA.
+- **CAPTCHA:** desligado até preencher `CAPTCHA.siteKey`. Ligue junto no Supabase (Authentication → Attack Protection, com a *secret key*) e no arquivo (com a *site key*), senão o login para de funcionar.
+- **Duas etapas (TOTP):** tela *Conta → Segurança da conta*. Quem ativou só vê dados depois do código (`aal2`). Para o banco também exigir isso, as regras RLS precisam checar `auth.jwt()->>'aal'`.
+- **Sessão:** sai sozinho após 30 min sem uso (aviso 1 min antes, vale para todas as abas); ao sair, apaga os dados do app no navegador (ficam só as preferências listadas em `src/lib/sessao.ts`). "Sair de todos os dispositivos" na mesma tela.
+- **CSP:** montada em `src/lib/csp.ts` e inserida no `index.html` só no build (`vite.config.ts`). Domínio novo (API, iframe, script) precisa ser liberado ali, senão o navegador bloqueia.
+- **Outros:** o site não abre dentro de iframe de outro site, não envia *referrer*, pede para não ser indexado, e as fontes são servidas pelo próprio site (sem Google Fonts).

@@ -2,14 +2,16 @@ import { useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { modules } from './modules'
 import { useAuth } from '../lib/auth'
-import { supabase } from '../lib/supabase'
 import { exitDemo } from '../lib/demo'
+import { sair, useInatividade } from '../lib/sessao'
+import ErroTela from './ErroTela'
 
 export default function Shell({ children }: { children: ReactNode }) {
   const { session, demo } = useAuth()
   const [open, setOpen] = useState(false)
   const loc = useLocation()
   const sections = [...new Set(modules.map((m) => m.section))]
+  const { segundos, continuar } = useInatividade(!!session && !demo)
   return (
     <>
       {demo && (
@@ -35,11 +37,23 @@ export default function Shell({ children }: { children: ReactNode }) {
           ))}
           <div className="foot">
             {session && <span title={session.user.email}>{session.user.email}</span>}
-            {session && <button onClick={() => supabase.auth.signOut()}>Sair</button>}
+            {session && <button onClick={() => void sair()}>Sair</button>}
           </div>
         </aside>
-        <main className="main" key={loc.pathname}>{children}</main>
+        <main className="main" key={loc.pathname}><ErroTela>{children}</ErroTela></main>
       </div>
+      {segundos !== null && (
+        <div className="aviso-inatividade" role="alertdialog" aria-modal="true" aria-labelledby="aviso-inatividade-titulo">
+          <div className="card">
+            <h3 id="aviso-inatividade-titulo">Você ainda está aí?</h3>
+            <p>Por segurança, o sistema vai sair sozinho em <b>{segundos} s</b> por falta de uso.</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn" autoFocus onClick={continuar}>Continuar conectado</button>
+              <button className="btn ghost" onClick={() => void sair()}>Sair agora</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
