@@ -357,6 +357,61 @@ export type Database = {
           },
         ]
       }
+      colaboradores: {
+        Row: {
+          ativo: boolean
+          chave_pix: string | null
+          cor: string | null
+          created_at: string
+          dia_pagamento: number | null
+          funcao: string | null
+          id: string
+          nome: string
+          observacoes: string | null
+          pagamento_frequencia: string
+          salario_mensal: number | null
+          telefone: string | null
+          updated_at: string
+          valor_diaria: number | null
+          vinculo: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          chave_pix?: string | null
+          cor?: string | null
+          created_at?: string
+          dia_pagamento?: number | null
+          funcao?: string | null
+          id?: string
+          nome: string
+          observacoes?: string | null
+          pagamento_frequencia?: string
+          salario_mensal?: number | null
+          telefone?: string | null
+          updated_at?: string
+          valor_diaria?: number | null
+          vinculo?: string
+        }
+        Update: {
+          ativo?: boolean
+          chave_pix?: string | null
+          cor?: string | null
+          created_at?: string
+          dia_pagamento?: number | null
+          funcao?: string | null
+          id?: string
+          nome?: string
+          observacoes?: string | null
+          pagamento_frequencia?: string
+          salario_mensal?: number | null
+          telefone?: string | null
+          updated_at?: string
+          valor_diaria?: number | null
+          vinculo?: string
+        }
+        Relationships: []
+      }
       config_periodo_tabelas: {
         Row: {
           descricao: string | null
@@ -404,6 +459,7 @@ export type Database = {
       contas_a_pagar: {
         Row: {
           categoria: string | null
+          colaborador_id: string | null
           competencia: string | null
           conta_bancaria_id: string | null
           created_at: string | null
@@ -411,11 +467,16 @@ export type Database = {
           data_pagamento: string | null
           data_vencimento: string
           descricao: string
+          extrato_id: string | null
           forma_pagamento: string | null
           fornecedor_id: string | null
           id: string
+          linha_digitavel: string | null
           nf_entrada_id: string | null
           observacoes: string | null
+          origem: string | null
+          pago_automaticamente: boolean
+          plano_custo_id: string | null
           status: string
           updated_at: string | null
           valor: number
@@ -423,6 +484,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           categoria?: string | null
+          colaborador_id?: string | null
           competencia?: string | null
           conta_bancaria_id?: string | null
           created_at?: string | null
@@ -430,17 +492,23 @@ export type Database = {
           data_pagamento?: string | null
           data_vencimento: string
           descricao: string
+          extrato_id?: string | null
           forma_pagamento?: string | null
           fornecedor_id?: string | null
           id?: string
+          linha_digitavel?: string | null
           nf_entrada_id?: string | null
           observacoes?: string | null
+          origem?: string | null
+          pago_automaticamente?: boolean
+          plano_custo_id?: string | null
           status?: string
           updated_at?: string | null
           valor: number
         }
         Update: {
           categoria?: string | null
+          colaborador_id?: string | null
           competencia?: string | null
           conta_bancaria_id?: string | null
           created_at?: string | null
@@ -448,21 +516,40 @@ export type Database = {
           data_pagamento?: string | null
           data_vencimento?: string
           descricao?: string
+          extrato_id?: string | null
           forma_pagamento?: string | null
           fornecedor_id?: string | null
           id?: string
+          linha_digitavel?: string | null
           nf_entrada_id?: string | null
           observacoes?: string | null
+          origem?: string | null
+          pago_automaticamente?: boolean
+          plano_custo_id?: string | null
           status?: string
           updated_at?: string | null
           valor?: number
         }
         Relationships: [
           {
+            foreignKeyName: "contas_a_pagar_colaborador_fk"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "contas_a_pagar_conta_bancaria_id_fkey"
             columns: ["conta_bancaria_id"]
             isOneToOne: false
             referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contas_a_pagar_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "extrato_bancario"
             referencedColumns: ["id"]
           },
           {
@@ -491,6 +578,13 @@ export type Database = {
             columns: ["nf_entrada_id"]
             isOneToOne: false
             referencedRelation: "v_nf_pendentes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contas_a_pagar_plano_custo_id_fkey"
+            columns: ["plano_custo_id"]
+            isOneToOne: false
+            referencedRelation: "plano_custos_fixos"
             referencedColumns: ["id"]
           },
         ]
@@ -792,6 +886,64 @@ export type Database = {
             columns: ["insumo_id"]
             isOneToOne: false
             referencedRelation: "vw_estoque_alertas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      escala: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          data: string
+          hora_fim: string | null
+          hora_inicio: string | null
+          id: string
+          observacao: string | null
+          pagamento_id: string | null
+          status: string
+          turno: string
+          valor: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          data: string
+          hora_fim?: string | null
+          hora_inicio?: string | null
+          id?: string
+          observacao?: string | null
+          pagamento_id?: string | null
+          status?: string
+          turno?: string
+          valor?: number | null
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          data?: string
+          hora_fim?: string | null
+          hora_inicio?: string | null
+          id?: string
+          observacao?: string | null
+          pagamento_id?: string | null
+          status?: string
+          turno?: string
+          valor?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escala_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escala_pagamento_fk"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "pagamentos_equipe"
             referencedColumns: ["id"]
           },
         ]
@@ -2435,6 +2587,81 @@ export type Database = {
           },
         ]
       }
+      pagamentos_equipe: {
+        Row: {
+          colaborador_id: string
+          conta_a_pagar_id: string | null
+          created_at: string
+          data_pagamento: string | null
+          data_prevista: string
+          extrato_id: string | null
+          id: string
+          observacao: string | null
+          periodo_fim: string
+          periodo_ini: string
+          status: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_id: string
+          conta_a_pagar_id?: string | null
+          created_at?: string
+          data_pagamento?: string | null
+          data_prevista: string
+          extrato_id?: string | null
+          id?: string
+          observacao?: string | null
+          periodo_fim: string
+          periodo_ini: string
+          status?: string
+          valor: number
+        }
+        Update: {
+          colaborador_id?: string
+          conta_a_pagar_id?: string | null
+          created_at?: string
+          data_pagamento?: string | null
+          data_prevista?: string
+          extrato_id?: string | null
+          id?: string
+          observacao?: string | null
+          periodo_fim?: string
+          periodo_ini?: string
+          status?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pagamentos_equipe_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamentos_equipe_conta_a_pagar_id_fkey"
+            columns: ["conta_a_pagar_id"]
+            isOneToOne: false
+            referencedRelation: "contas_a_pagar"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamentos_equipe_conta_a_pagar_id_fkey"
+            columns: ["conta_a_pagar_id"]
+            isOneToOne: false
+            referencedRelation: "v_contas_a_pagar_atual"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pagamentos_equipe_extrato_id_fkey"
+            columns: ["extrato_id"]
+            isOneToOne: false
+            referencedRelation: "extrato_bancario"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pedidos: {
         Row: {
           canal: string | null
@@ -2588,6 +2815,7 @@ export type Database = {
         Row: {
           ativo: boolean
           atualizado_em: string
+          colaborador_id: string | null
           dia_vencimento: number
           forma_pagamento: string | null
           id: string
@@ -2601,6 +2829,7 @@ export type Database = {
         Insert: {
           ativo?: boolean
           atualizado_em?: string
+          colaborador_id?: string | null
           dia_vencimento?: number
           forma_pagamento?: string | null
           id?: string
@@ -2613,6 +2842,7 @@ export type Database = {
         Update: {
           ativo?: boolean
           atualizado_em?: string
+          colaborador_id?: string | null
           dia_vencimento?: number
           forma_pagamento?: string | null
           id?: string
@@ -2622,7 +2852,15 @@ export type Database = {
           risco_atraso?: string | null
           valor?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "plano_custos_fixos_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       plano_premissas: {
         Row: {
@@ -4251,6 +4489,10 @@ export type Database = {
           nome: string
         }[]
       }
+      fn_baixar_contas_pelo_extrato: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       fn_buscar_por_codigo: {
         Args: { p_codigo: string }
         Returns: {
@@ -4266,7 +4508,6 @@ export type Database = {
         }[]
       }
       fn_classificar_cmv_pedido: { Args: { p_id: string }; Returns: string }
-      fn_simulador_base: { Args: never; Returns: Json }
       fn_classificar_extrato: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -4296,7 +4537,9 @@ export type Database = {
           nome: string
         }[]
       }
+      fn_gerar_contas_fixas: { Args: { p_mes?: string }; Returns: number }
       fn_importar_evento_anotaai: { Args: { p_evento: string }; Returns: Json }
+      fn_marcar_atrasadas: { Args: Record<PropertyKey, never>; Returns: number }
       fn_norm_extrato: { Args: { t: string }; Returns: string }
       fn_norm_produto: { Args: { t: string }; Returns: string }
       fn_proximo_codigo_barras: {
@@ -4307,6 +4550,7 @@ export type Database = {
         Args: { p_motivo?: string; p_produto: string }
         Returns: string
       }
+      fn_simulador_base: { Args: Record<PropertyKey, never>; Returns: Json }
       gos_is_operador: { Args: Record<PropertyKey, never>; Returns: boolean }
       match_depara_nf: {
         Args: { p_desc: string; p_ean: string; p_forn: string }
