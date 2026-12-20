@@ -1,0 +1,20 @@
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Dependências e builds
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+.netlify/
+
+# Segredos e variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
