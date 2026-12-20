@@ -18,3 +18,9 @@ build/
 
 # Logs
 *.log
+
+# Build do TypeScript
+*.tsbuildinfo
+
+# Cópias de trabalho dos agentes
+.claude/worktrees/
