@@ -1,0 +1,33 @@
+/* Ajustes de layout da área de Vendas. Usa só as variáveis e classes de src/ui/styles.css. */
+.conc-periodo .tabs { margin-bottom: 8px; }
+.conc-livre { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.conc-sub { color: var(--mute); font-size: 14px; margin: 4px 0 12px; }
+.conc-corpo { margin-top: 14px; }
+.conc-corpo > .grid + .notice, .conc-corpo > .notice { margin-top: 14px; }
+.conc-mute { color: var(--mute); }
+.conc-nota { font-size: 12px; }
+.conc-total td { font-weight: 700; border-top: 2px solid var(--ink); }
+.conc-lacunas { margin-top: 26px; }
+.conc-lacunas summary { cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-height: 32px; }
+.conc-lacunas ul { margin: 10px 0 0; padding-left: 20px; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+.conc-regras { margin: 0; padding-left: 20px; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+.conc-premissas { font-size: 14px; gap: 10px; }
+.conc-grafico { width: 100%; height: 340px; }
+.card .bars .row { grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) auto; }
+@media (max-width: 600px) { .conc-grafico { height: 280px; } }
+.card > header > .badge { flex-shrink: 0; }
+.conc-cascata td:first-child { min-width: 11em; }
+.conc-detalhe { margin-top: 14px; }
+.conc-detalhe summary { cursor: pointer; color: var(--blue); font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+@media (max-width: 600px) {
+  .conc-corpo > .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .conc-corpo > .grid.g4 .stat { padding: 12px; }
+  .conc-corpo > .grid.g4 .stat .value { font-size: 19px; }
+}
+.conc-corpo td.num { white-space: nowrap; }
+@media (max-width: 700px) {
+  .conc-corpo .scroll table { min-width: 640px; }
+  .conc-corpo .scroll td { white-space: nowrap; }
+  .conc-corpo .scroll td:has(.conc-nota) { white-space: normal; min-width: 14em; }
+  .conc-corpo .scroll { margin: 0 -16px; padding: 0 16px; }
+}
