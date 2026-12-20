@@ -4266,6 +4266,7 @@ export type Database = {
         }[]
       }
       fn_classificar_cmv_pedido: { Args: { p_id: string }; Returns: string }
+      fn_simulador_base: { Args: never; Returns: Json }
       fn_classificar_extrato: {
         Args: Record<PropertyKey, never>
         Returns: Json
