@@ -5,7 +5,7 @@
 import { assuntoValido, type ChavesVapid, gerarChavesVapid, validarChaves } from "./webpush.ts";
 
 /** Contato padrão quando VAPID_SUBJECT não foi configurado (domínio .invalid: sem e-mail real no repositório). */
-export const ASSUNTO_PADRAO = "mailto:contato@grillato.invalid";
+export const ASSUNTO_PADRAO = "https://grillatohamburgueria-cell.github.io/ofc-grillato/";
 
 export type FontesVapid = {
   env: { publica?: string; privada?: string; assunto?: string };
