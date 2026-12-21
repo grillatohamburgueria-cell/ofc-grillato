@@ -87,7 +87,8 @@ body::before {
   }
   .topbar button { border-radius: var(--radius-sm); border-color: rgba(255, 255, 255, 0.14); }
   .side { border-radius: 0 22px 22px 0; transition: transform 0.35s var(--ease); }
-  .side.open { box-shadow: 30px 0 80px rgba(0, 0, 0, 0.5); }
+  .side { background: #0e1013; }
+  .side.open { box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55), 30px 0 80px rgba(0, 0, 0, 0.5); }
 }
 
 /* ───────── Página ───────── */
@@ -410,3 +411,21 @@ tbody tr:last-child td { border-bottom: 0; }
 .aviso-inatividade { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; padding: 16px; }
 .aviso-inatividade .card { max-width: 420px; display: grid; gap: 10px; }
 .aviso-inatividade p { margin: 0; }
+
+/* Menu em grupos: só os principais aparecem; a setinha abre as opções. */
+.side { gap: 6px; }
+.side .brand { margin-bottom: 10px; }
+.nav-grupo .nav-sec {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: none; cursor: pointer;
+  color: var(--sidebar-ink); font: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0; text-align: left;
+}
+.nav-grupo .nav-sec:hover { background: rgba(255, 255, 255, 0.06); }
+.nav-grupo .nav-sec:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.nav-grupo.atual > .nav-sec { color: #fff; }
+.nav-grupo.atual > .nav-sec span::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--red); margin-right: 8px; vertical-align: middle; }
+.nav-grupo .seta { color: #7d8790; transition: transform 0.2s var(--ease, ease); flex: none; }
+.nav-grupo.aberto .seta { transform: rotate(90deg); }
+.nav-itens { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 8px 12px; margin-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.nav-itens a { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { .nav-grupo .seta { transition: none; } }

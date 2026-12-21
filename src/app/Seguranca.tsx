@@ -183,7 +183,7 @@ export function Seguranca() {
 
 const conta: AppModule = {
   id: 'conta',
-  section: 'Conta',
+  section: 'Sistema',
   order: 99,
   routes: [{ path: 'conta/seguranca', label: 'Segurança da conta', element: <Seguranca /> }],
 }
