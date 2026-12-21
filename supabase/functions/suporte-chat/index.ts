@@ -11,9 +11,9 @@
 //
 // Segredos no Supabase (Edge Functions → Secrets):
 // - ANTHROPIC_API_KEY (obrigatório). Sem ele a função responde 503 "Chat ainda não configurado".
-// - SUPORTE_MODELO (opcional, padrão claude-opus-5-5; ex.: claude-sonnet-5-5 custa metade).
+// - SUPORTE_MODELO (opcional, padrão claude-sonnet-5-5 para gastar menos; claude-opus-5-5 responde melhor e custa mais).
 // - SUPORTE_ESFORCO (opcional: low | medium | high; padrão medium).
-// - SUPORTE_FALLBACK (opcional: "off" desliga o modelo reserva em caso de recusa).
+// - SUPORTE_FALLBACK (opcional: "on" liga o modelo reserva em caso de recusa; desligado por padrão).
 //
 // Resposta: text/event-stream com eventos
 //   inicio {conversa_id} · ferramenta {nome} · texto {t} · fim {tokens} · erro {msg}
@@ -38,9 +38,9 @@ import {
   validarChamada,
 } from "./regras.ts";
 
-const MODELO = Deno.env.get("SUPORTE_MODELO") || "claude-opus-5-5";
+const MODELO = Deno.env.get("SUPORTE_MODELO") || "claude-sonnet-5-5";
 const ESFORCO = (["low", "medium", "high"] as const).find((e) => e === Deno.env.get("SUPORTE_ESFORCO")) ?? "medium";
-const USAR_FALLBACK = Deno.env.get("SUPORTE_FALLBACK") !== "off";
+const USAR_FALLBACK = Deno.env.get("SUPORTE_FALLBACK") === "on";
 const MAX_TOKENS_RESPOSTA = 8000; // por chamada ao modelo (inclui o raciocínio)
 const MAX_VOLTAS = 6; // chamadas ao modelo por mensagem
 const ORCAMENTO_TOKENS = 150_000; // entrada + saída somadas por mensagem; passou disso, responde sem mais consultas
