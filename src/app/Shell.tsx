@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { exitDemo } from '../lib/demo'
 import { sair, useInatividade } from '../lib/sessao'
 import ErroTela from './ErroTela'
+import Suporte from './suporte/Suporte'
 
 export default function Shell({ children }: { children: ReactNode }) {
   const { session, demo } = useAuth()
@@ -42,6 +43,8 @@ export default function Shell({ children }: { children: ReactNode }) {
         </aside>
         <main className="main" key={loc.pathname}><ErroTela>{children}</ErroTela></main>
       </div>
+      {/* Chat de suporte (botão flutuante em todas as telas). */}
+      <ErroTela><Suporte /></ErroTela>
       {segundos !== null && (
         <div className="aviso-inatividade" role="alertdialog" aria-modal="true" aria-labelledby="aviso-inatividade-titulo">
           <div className="card">
