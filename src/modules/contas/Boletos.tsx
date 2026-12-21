@@ -19,7 +19,7 @@ const nomeForma = (f: string | null) => (f ? FORMA[f] ?? f : null)
 
 const ORIGEM: Record<string, string> = {
   manual: 'Cadastro manual', boleto_foto: 'Foto do boleto', boleto_pdf: 'PDF do boleto', linha_digitavel: 'Linha digitável',
-  nf: 'Nota fiscal', fixo: 'Conta fixa (valor estimado)', equipe: 'Equipe', email_dda: 'Boleto no CNPJ (e-mail)',
+  nf: 'Nota fiscal', fixo: 'Conta fixa (valor estimado)', equipe: 'Equipe', email_dda: 'Boleto no CNPJ (e-mail)', fatura_cartao: 'Fatura de cartão',
 }
 
 export default function Boletos() {

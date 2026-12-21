@@ -19,6 +19,8 @@ export const PREFERENCIAS = new Set([
   'gos-simulador-v1', // posição dos controles do simulador
   'gos-equipe-necessidade-v1', // quantas pessoas por turno
   'gos-equipe-padrao-v1', // escala padrão da semana
+  'gos-operacao-responsavel', // nome de quem imprime etiquetas na cozinha
+  'gos-operacao-tamanho', // tamanho da etiqueta escolhido
   CHAVE_TENTATIVAS, // freio de tentativas: precisa sobreviver ao sair
 ])
 
