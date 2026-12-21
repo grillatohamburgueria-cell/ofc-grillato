@@ -59,3 +59,9 @@ Antes de usar uma tabela ou visão, confira as colunas em `database.types.ts`.
 - **Sessão:** sai sozinho após 30 min sem uso (aviso 1 min antes, vale para todas as abas); ao sair, apaga os dados do app no navegador (ficam só as preferências listadas em `src/lib/sessao.ts`). "Sair de todos os dispositivos" na mesma tela.
 - **CSP:** montada em `src/lib/csp.ts` e inserida no `index.html` só no build (`vite.config.ts`). Domínio novo (API, iframe, script) precisa ser liberado ali, senão o navegador bloqueia.
 - **Outros:** o site não abre dentro de iframe de outro site, não envia *referrer*, pede para não ser indexado, e as fontes são servidas pelo próprio site (sem Google Fonts).
+
+## Chat de suporte (IA)
+
+- **Tela:** botão "Suporte" em todas as páginas (`src/app/suporte/`, incluído no `Shell.tsx`). No `?demo` mostra uma conversa de exemplo, sem chamar a IA.
+- **Servidor:** edge function `suporte-chat` (Claude via `ANTHROPIC_API_KEY` nos Secrets do Supabase). O navegador só fala com o Supabase. A IA só lê dados por ferramentas fixas (`supabase/functions/suporte-chat/regras.ts`); operador só recebe vendas, CMV e estoque. Cota: 20 perguntas/hora e 80/dia por usuário.
+- **Histórico:** `suporte_conversas` / `suporte_mensagens` (cada usuário lê só as suas; só a função grava).
