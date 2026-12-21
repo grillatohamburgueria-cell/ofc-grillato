@@ -1,0 +1,339 @@
+// Leitura e gravação do módulo Estoque.
+// - Modo demonstração: tudo em memória (dados de exemplo), nada vai para o banco.
+// - Contagem: usa as tabelas que já existem (inventario_sessoes / inventario_itens). Com a migração
+//   20261221050000 aplicada, grava pelas funções novas (fn_contagem_registrar / fn_contagem_finalizar);
+//   sem ela, cai nas funções antigas (fn_confirmar_inventario) e a tela avisa a diferença.
+// - Perdas: precisam da migração (tabela estoque_perdas + fn_registrar_perda). Sem ela, a tela avisa.
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { isDemo } from '../../lib/demo'
+import { addDays, today } from '../../lib/format'
+import { supabase } from '../../lib/supabase'
+import { must } from '../../lib/useAsync'
+import { criarDemoEstoque, type DemoEstoque } from './demo'
+import { divergencia, explodirProduto } from './regras'
+import type {
+  BaseEstoque, Categoria, Contagem, ItemContagem, ItemEstoque, LinhaFicha, MotivoPerda, Movimento, Perda, ProdutoSimples, StatusContagem, TipoMov,
+} from './tipos'
+
+// Tabelas/funções novas ainda não estão em database.types.ts (gerado): cliente sem tipos.
+const db = supabase as unknown as SupabaseClient
+type Erro = { code?: string; message?: string } | null
+type Res<T> = { data: T | null; error: { message: string; code?: string } | null }
+
+export const faltaTabela = (e: Erro) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(e.message ?? ''))
+export const faltaFuncao = (e: Erro) => !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message ?? ''))
+
+let demoBase: DemoEstoque | null = null
+const demo = () => (demoBase ??= criarDemoEstoque())
+let seq = 0
+const novoId = (p: string) => `${p}-${Date.now()}-${++seq}`
+
+const num = (v: unknown): number | null => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v))
+
+/** Lê todas as linhas em páginas de 1000 (limite padrão da API). */
+async function todas<T>(q: (de: number, ate: number) => PromiseLike<Res<T[]>>): Promise<T[]> {
+  const out: T[] = []
+  for (let de = 0; ; de += 1000) {
+    const rows = must(await q(de, de + 999))
+    out.push(...rows)
+    if (rows.length < 1000) return out
+  }
+}
+
+/** Dias de movimentos carregados nas telas de saldo e parados. */
+export const JANELA_DIAS = 180
+
+// ───────────── Base: insumos e movimentos ─────────────
+
+type LinhaMov = { insumo_id: string; tipo: TipoMov; quantidade: number | string; valor_total: number | string | null; custo_unit_momento: number | string | null; referencia_tipo: string | null; created_at: string }
+const deMov = (m: LinhaMov): Movimento => ({
+  insumoId: m.insumo_id, tipo: m.tipo, quantidade: Number(m.quantidade), valor: num(m.valor_total), custoMomento: num(m.custo_unit_momento), referenciaTipo: m.referencia_tipo, em: m.created_at,
+})
+
+/** Movimentos entre dois instantes ISO (de exclusivo, até inclusivo). */
+export async function carregarMovimentos(de: string, ate: string): Promise<Movimento[]> {
+  if (isDemo()) return demo().movimentos.filter((m) => m.em > de && m.em <= ate)
+  const rows = await todas<LinhaMov>((a, b) => db.from('movimentacoes_estoque')
+    .select('insumo_id, tipo, quantidade, valor_total, custo_unit_momento, referencia_tipo, created_at')
+    .gt('created_at', de).lte('created_at', ate).order('created_at').order('id').range(a, b))
+  return rows.map(deMov)
+}
+
+export async function carregarBase(): Promise<BaseEstoque> {
+  const desde = addDays(today(), -JANELA_DIAS)
+  if (isDemo()) {
+    const d = demo()
+    return { demo: true, itens: d.itens.map((i) => ({ ...i })), categorias: d.categorias, movimentos: d.movimentos.filter((m) => m.em.slice(0, 10) >= desde), desde, fontes: ['dados de exemplo'] }
+  }
+  const [ins, cats, movs] = await Promise.all([
+    supabase.from('insumos').select('id, nome, categoria_id, unidade_uso, unidade_compra, fator_conversao, custo_unitario, estoque_atual, estoque_minimo').eq('ativo', true).order('nome'),
+    supabase.from('categorias_insumo').select('id, nome').order('nome'),
+    todas<LinhaMov>((a, b) => db.from('movimentacoes_estoque')
+      .select('insumo_id, tipo, quantidade, valor_total, custo_unit_momento, referencia_tipo, created_at')
+      .gte('created_at', new Date(`${desde}T00:00:00`).toISOString()).order('created_at').order('id').range(a, b)),
+  ])
+  const categorias: Categoria[] = must(cats)
+  const nomeCat = new Map(categorias.map((c) => [c.id, c.nome]))
+  const itens: ItemEstoque[] = must(ins).map((i) => {
+    const fator = num(i.fator_conversao)
+    const custo = num(i.custo_unitario)
+    return {
+      id: i.id, nome: i.nome, categoriaId: i.categoria_id, categoria: i.categoria_id ? nomeCat.get(i.categoria_id) ?? null : null,
+      unidadeUso: i.unidade_uso ?? 'un', unidadeCompra: i.unidade_compra ?? i.unidade_uso ?? 'un',
+      fator: fator != null && fator > 0 ? fator : null,
+      custoUso: custo != null && custo > 0 ? custo : null,
+      saldo: num(i.estoque_atual), minimo: num(i.estoque_minimo),
+    }
+  })
+  return { demo: false, itens, categorias, movimentos: movs.map(deMov), desde, fontes: ['insumos', 'categorias_insumo', 'movimentacoes_estoque'] }
+}
+
+// ───────────── Contagem ─────────────
+
+const PAPEIS_BANCO = new Set(['authenticated', 'postgres', 'service_role', 'anon', 'supabase_admin'])
+type LinhaSessao = {
+  id: string; tipo: string; status: StatusContagem; descricao: string | null; filtro: string | null; aberta_em: string; aberta_por: string | null
+  confirmada_em: string | null; confirmada_por: string | null; justificativa: string | null; total_itens: number | null; itens_contados: number | null
+  itens_divergentes: number | null; valor_divergencia: number | string | null
+}
+const pessoa = (v: string | null | undefined) => (v && !PAPEIS_BANCO.has(v) ? v : null)
+const deSessao = (s: LinhaSessao): Contagem => ({
+  id: s.id, tipo: s.tipo, status: s.status, descricao: s.descricao, filtro: s.filtro, abertaEm: s.aberta_em,
+  abertaPor: pessoa(s.aberta_por) ?? s.descricao?.match(/aberta por (.+)$/i)?.[1] ?? null,
+  finalizadaEm: s.confirmada_em,
+  finalizadaPor: pessoa(s.confirmada_por) ?? s.justificativa?.match(/finalizada por ([^·]+)/i)?.[1]?.trim() ?? null,
+  justificativa: s.justificativa, totalItens: s.total_itens ?? 0, itensContados: s.itens_contados ?? 0,
+  itensDivergentes: s.status === 'confirmada' ? s.itens_divergentes : null, valorDivergencia: s.status === 'confirmada' ? num(s.valor_divergencia) : null,
+})
+
+export async function listarContagens(): Promise<Contagem[]> {
+  if (isDemo()) return demo().contagens.map((c) => ({ ...c }))
+  const rows = must(await db.from('inventario_sessoes')
+    .select('id, tipo, status, descricao, filtro, aberta_em, aberta_por, confirmada_em, confirmada_por, justificativa, total_itens, itens_contados, itens_divergentes, valor_divergencia')
+    .order('aberta_em', { ascending: false }).limit(60) as unknown as Res<LinhaSessao[]>)
+  return rows.map(deSessao)
+}
+
+type LinhaItemCont = { insumo_id: string; estoque_teorico: number | string; qtd_contada: number | string | null; recontagem: number | string | null; fator: number | string | null; custo_unitario: number | string | null; contado_em: string | null; contado_por: string | null }
+export async function itensDaContagem(sessaoId: string): Promise<ItemContagem[]> {
+  if (isDemo()) return (demo().itensContagem.get(sessaoId) ?? []).map((i) => ({ ...i }))
+  const rows = await todas<LinhaItemCont>((a, b) => db.from('inventario_itens')
+    .select('insumo_id, estoque_teorico, qtd_contada, recontagem, fator, custo_unitario, contado_em, contado_por')
+    .eq('sessao_id', sessaoId).order('id').range(a, b))
+  return rows.map((r) => ({
+    insumoId: r.insumo_id, teorico: Number(r.estoque_teorico ?? 0), contado: num(r.recontagem) ?? num(r.qtd_contada),
+    fator: num(r.fator) ?? 1, custo: num(r.custo_unitario) ?? 0, contadoEm: r.contado_em, contadoPor: r.contado_por,
+  }))
+}
+
+export type NovaContagem = { escopo: 'tudo' | 'categoria'; categoriaId: string | null; categoriaNome: string | null; responsavel: string }
+
+export async function abrirContagem(n: NovaContagem): Promise<string> {
+  const desc = `${n.escopo === 'tudo' ? 'Contagem geral' : `Contagem: ${n.categoriaNome ?? 'categoria'}`} · aberta por ${n.responsavel.trim()}`.slice(0, 200)
+  if (isDemo()) {
+    const d = demo()
+    if (d.contagens.some((c) => c.status === 'aberta')) throw new Error('Já existe uma contagem aberta. Termine ou cancele antes de começar outra.')
+    const id = novoId('dcont')
+    const itens = d.itens.filter((i) => n.escopo === 'tudo' || i.categoriaId === n.categoriaId)
+    if (!itens.length) throw new Error('Nenhum insumo nesta categoria.')
+    d.itensContagem.set(id, itens.map((i) => ({ insumoId: i.id, teorico: i.saldo ?? 0, contado: null, fator: i.fator ?? 1, custo: i.custoUso ?? 0, contadoEm: null, contadoPor: null })))
+    d.contagens.unshift({ id, tipo: n.escopo === 'tudo' ? 'GERAL' : 'CATEGORIA', status: 'aberta', descricao: desc, filtro: n.categoriaId, abertaEm: new Date().toISOString(), abertaPor: n.responsavel.trim(), finalizadaEm: null, finalizadaPor: null, justificativa: null, totalItens: itens.length, itensContados: 0, itensDivergentes: null, valorDivergencia: null })
+    return id
+  }
+  const { data, error } = await db.rpc('fn_abrir_inventario', { p_tipo: n.escopo === 'tudo' ? 'GERAL' : 'CATEGORIA', p_desc: desc, p_filtro: n.escopo === 'tudo' ? null : n.categoriaId })
+  if (error) throw new Error(traduzir(error.message))
+  return data as string
+}
+
+export async function cancelarContagem(sessaoId: string): Promise<void> {
+  if (isDemo()) {
+    const c = demo().contagens.find((x) => x.id === sessaoId)
+    if (c) c.status = 'cancelada'
+    return
+  }
+  must(await db.from('inventario_sessoes').update({ status: 'cancelada' }).eq('id', sessaoId).eq('status', 'aberta').select('id'))
+}
+
+/** Resultado de gravação: `antigo` = banco sem a migração (gravou pelo caminho antigo). */
+export type ModoGravacao = 'novo' | 'antigo' | 'demo'
+
+/** Grava as quantidades contadas (unidade de compra). quantidade null = apagar a contagem do item. */
+export async function registrarContagem(sessaoId: string, itens: { insumoId: string; quantidade: number | null }[], responsavel: string): Promise<ModoGravacao> {
+  if (!itens.length) return isDemo() ? 'demo' : 'novo'
+  if (isDemo()) {
+    const d = demo()
+    const lista = d.itensContagem.get(sessaoId) ?? []
+    const saldo = new Map(d.itens.map((i) => [i.id, i.saldo ?? 0]))
+    const agora = new Date().toISOString()
+    for (const it of itens) {
+      const alvo = lista.find((l) => l.insumoId === it.insumoId)
+      if (!alvo) continue
+      alvo.contado = it.quantidade
+      alvo.teorico = it.quantidade == null ? alvo.teorico : saldo.get(it.insumoId) ?? 0
+      alvo.contadoEm = it.quantidade == null ? null : agora
+      alvo.contadoPor = it.quantidade == null ? null : responsavel.trim() || null
+    }
+    const c = d.contagens.find((x) => x.id === sessaoId)
+    if (c) c.itensContados = lista.filter((l) => l.contado != null).length
+    return 'demo'
+  }
+  const { error } = await db.rpc('fn_contagem_registrar', { p_sessao: sessaoId, p_itens: itens.map((i) => ({ insumo_id: i.insumoId, quantidade: i.quantidade })), p_responsavel: responsavel.trim() || null })
+  if (!error) return 'novo'
+  if (!faltaFuncao(error)) throw new Error(traduzir(error.message))
+
+  // Caminho antigo (sem a migração): grava direto, com o saldo do sistema deste momento.
+  const sessao = must(await db.from('inventario_sessoes').select('status').eq('id', sessaoId).single() as unknown as Res<{ status: string }>)
+  if (sessao.status !== 'aberta') throw new Error('Esta contagem já foi finalizada ou cancelada.')
+  const ids = itens.map((i) => i.insumoId)
+  const ins = must(await supabase.from('insumos').select('id, estoque_atual, custo_unitario, fator_conversao').in('id', ids))
+  const porId = new Map(ins.map((i) => [i.id, i]))
+  const agora = new Date().toISOString()
+  for (let k = 0; k < itens.length; k += 10) {
+    await Promise.all(itens.slice(k, k + 10).map(async (it) => {
+      const i = porId.get(it.insumoId)
+      const dados = it.quantidade == null
+        ? { qtd_contada: null, contado_em: null, contado_por: null }
+        : { qtd_contada: it.quantidade, recontagem: null, contado_em: agora, contado_por: responsavel.trim() || null, estoque_teorico: num(i?.estoque_atual) ?? 0, custo_unitario: num(i?.custo_unitario) ?? 0, fator: num(i?.fator_conversao) || 1 }
+      must(await db.from('inventario_itens').update(dados).eq('sessao_id', sessaoId).eq('insumo_id', it.insumoId).select('id'))
+    }))
+  }
+  const { count } = await db.from('inventario_itens').select('id', { count: 'exact', head: true }).eq('sessao_id', sessaoId).not('qtd_contada', 'is', null)
+  if (count != null) await db.from('inventario_sessoes').update({ itens_contados: count }).eq('id', sessaoId)
+  return 'antigo'
+}
+
+export type Finalizacao = { itensContados: number; itensDivergentes: number; modo: ModoGravacao }
+
+export async function finalizarContagem(sessaoId: string, responsavel: string, observacao: string): Promise<Finalizacao> {
+  const quem = responsavel.trim()
+  const obs = observacao.trim()
+  if (isDemo()) {
+    const d = demo()
+    const c = d.contagens.find((x) => x.id === sessaoId)
+    if (!c || c.status !== 'aberta') throw new Error('Esta contagem já foi finalizada ou cancelada.')
+    const lista = d.itensContagem.get(sessaoId) ?? []
+    const contados = lista.filter((l) => l.contado != null)
+    if (!contados.length) throw new Error('Nenhum item foi contado.')
+    const agora = new Date().toISOString()
+    let div = 0, abs = 0
+    for (const l of contados) {
+      const dv = divergencia(l)!
+      if (dv.diferenca === 0) continue
+      div++; abs += Math.abs(dv.valor ?? 0)
+      const it = d.itens.find((i) => i.id === l.insumoId)
+      if (it) it.saldo = (it.saldo ?? 0) + dv.diferenca
+      d.movimentos.push({ insumoId: l.insumoId, tipo: 'ajuste_inventario', quantidade: dv.diferenca, valor: dv.valor, custoMomento: l.custo, referenciaTipo: 'inventario', em: agora })
+    }
+    Object.assign(c, { status: 'confirmada', finalizadaEm: agora, finalizadaPor: quem || null, justificativa: `contagem${obs ? `: ${obs}` : ''}`, itensContados: contados.length, itensDivergentes: div, valorDivergencia: abs })
+    return { itensContados: contados.length, itensDivergentes: div, modo: 'demo' }
+  }
+  const { data, error } = await db.rpc('fn_contagem_finalizar', { p_sessao: sessaoId, p_responsavel: quem || null, p_observacao: obs || null })
+  if (!error) {
+    const r = data as { itens_contados: number; itens_divergentes: number }
+    return { itensContados: r.itens_contados, itensDivergentes: r.itens_divergentes, modo: 'novo' }
+  }
+  if (!faltaFuncao(error)) throw new Error(traduzir(error.message))
+  // Caminho antigo: fn_confirmar_inventario (exige justificativa; o "quem" vai no texto).
+  const just = `contagem · finalizada por ${quem || 'não informado'}${obs ? ` · ${obs}` : ''}`.slice(0, 300)
+  const r2 = await db.rpc('fn_confirmar_inventario', { p_sessao: sessaoId, p_justificativa: just })
+  if (r2.error) throw new Error(traduzir(r2.error.message))
+  const linha = (Array.isArray(r2.data) ? r2.data[0] : r2.data) as { itens_ajustados?: number } | null
+  return { itensContados: NaN, itensDivergentes: linha?.itens_ajustados ?? NaN, modo: 'antigo' }
+}
+
+/** Foto de uma contagem finalizada (para o CMV real): só itens contados. */
+export async function fotoDaContagem(c: Contagem) {
+  const itens = await itensDaContagem(c.id)
+  return {
+    em: c.finalizadaEm ?? c.abertaEm,
+    itens: new Map(itens.filter((i) => i.contado != null).map((i) => [i.insumoId, { qtd: i.contado!, fator: i.fator, custo: i.custo }])),
+  }
+}
+
+// ───────────── Perdas ─────────────
+
+export type BasePerdas = { disponivel: boolean; perdas: Perda[]; produtos: ProdutoSimples[]; fichas: LinhaFicha[] }
+
+type LinhaPerda = { id: string; ocorrida_em: string; tipo_item: 'insumo' | 'produto'; insumo_id: string | null; produto_id: string | null; quantidade: number | string; unidade: string; motivo: MotivoPerda; observacao: string | null; registrado_por: string | null; valor_custo: number | string | null; itens_sem_custo: number | null; estornada_em: string | null }
+
+export async function carregarPerdas(desde: string): Promise<BasePerdas> {
+  if (isDemo()) {
+    const d = demo()
+    return { disponivel: true, perdas: d.perdas.filter((p) => p.em.slice(0, 10) >= desde).map((p) => ({ ...p })), produtos: d.produtos, fichas: d.fichas }
+  }
+  const [per, prods, cats, fichas] = await Promise.all([
+    db.from('estoque_perdas').select('id, ocorrida_em, tipo_item, insumo_id, produto_id, quantidade, unidade, motivo, observacao, registrado_por, valor_custo, itens_sem_custo, estornada_em')
+      .gte('ocorrida_em', new Date(`${desde}T00:00:00`).toISOString()).order('ocorrida_em', { ascending: false }).limit(1000),
+    supabase.from('produtos').select('id, nome, categoria_id, ativo').order('nome'),
+    supabase.from('categorias_produto').select('id, nome'),
+    todas((a, b) => supabase.from('fichas_tecnicas').select('produto_id, insumo_id, produto_componente_id, quantidade').order('id').range(a, b)),
+  ])
+  const nomeCat = new Map(must(cats).map((c) => [c.id, c.nome]))
+  const produtos = must(prods).filter((p) => p.ativo !== false).map((p) => ({ id: p.id, nome: p.nome, categoria: p.categoria_id ? nomeCat.get(p.categoria_id) ?? null : null }))
+  const linhas: LinhaFicha[] = fichas.map((f) => ({ produtoId: f.produto_id, insumoId: f.insumo_id, componenteId: f.produto_componente_id, quantidade: Number(f.quantidade) }))
+  if (faltaTabela(per.error)) return { disponivel: false, perdas: [], produtos, fichas: linhas }
+  const rows = must(per as unknown as Res<LinhaPerda[]>)
+  return {
+    disponivel: true, produtos, fichas: linhas,
+    perdas: rows.map((r) => ({
+      id: r.id, em: r.ocorrida_em, tipoItem: r.tipo_item, insumoId: r.insumo_id, produtoId: r.produto_id, quantidade: Number(r.quantidade), unidade: r.unidade,
+      motivo: r.motivo, observacao: r.observacao, registradoPor: r.registrado_por, valor: num(r.valor_custo), itensSemCusto: r.itens_sem_custo ?? 0, estornada: !!r.estornada_em,
+    })),
+  }
+}
+
+export type NovaPerda = { tipo: 'insumo' | 'produto'; itemId: string; quantidadeUso: number; motivo: MotivoPerda; observacao: string; responsavel: string }
+
+export async function registrarPerda(p: NovaPerda): Promise<void> {
+  if (!(p.quantidadeUso > 0)) throw new Error('Informe a quantidade.')
+  if (isDemo()) {
+    const d = demo()
+    const qtds = p.tipo === 'produto' ? explodirProduto(p.itemId, p.quantidadeUso, d.fichas) : { insumos: new Map([[p.itemId, p.quantidadeUso]]), ciclo: false, semFicha: false }
+    if (p.tipo === 'produto' && qtds.semFicha) throw new Error('Este produto não tem ficha técnica: não dá para saber o que foi perdido. Registre os insumos.')
+    const em = new Date().toISOString()
+    const id = novoId('dperda')
+    let valor = 0, sem = 0
+    for (const [ins, q] of qtds.insumos) {
+      const it = d.itens.find((i) => i.id === ins)
+      const c = it?.custoUso ?? null
+      if (c == null) sem++; else valor += q * c
+      if (it) it.saldo = (it.saldo ?? 0) - q / (it.fator ?? 1)
+      d.movimentos.push({ insumoId: ins, tipo: 'saida_perda', quantidade: -q, valor: c != null ? q * c : null, custoMomento: c ?? 0, referenciaTipo: 'perda', em })
+    }
+    const unidade = p.tipo === 'produto' ? 'un' : d.itens.find((i) => i.id === p.itemId)?.unidadeUso ?? 'un'
+    d.perdas.unshift({ id, em, tipoItem: p.tipo, insumoId: p.tipo === 'insumo' ? p.itemId : null, produtoId: p.tipo === 'produto' ? p.itemId : null, quantidade: p.quantidadeUso, unidade, motivo: p.motivo, observacao: p.observacao.trim() || null, registradoPor: p.responsavel.trim() || null, valor, itensSemCusto: sem, estornada: false })
+    return
+  }
+  const { error } = await db.rpc('fn_registrar_perda', { p_tipo: p.tipo, p_item: p.itemId, p_quantidade: p.quantidadeUso, p_motivo: p.motivo, p_observacao: p.observacao.trim() || null, p_responsavel: p.responsavel.trim() || null })
+  if (error) throw new Error(faltaFuncao(error) ? 'O banco ainda não tem o registro de perdas (falta aplicar a atualização do estoque).' : traduzir(error.message))
+}
+
+export async function estornarPerda(id: string, motivo: string): Promise<void> {
+  if (isDemo()) {
+    const d = demo()
+    const p = d.perdas.find((x) => x.id === id)
+    if (!p || p.estornada) throw new Error('Perda não encontrada ou já estornada.')
+    p.estornada = true
+    const qtds = p.produtoId ? explodirProduto(p.produtoId, p.quantidade, d.fichas).insumos : new Map([[p.insumoId!, p.quantidade]])
+    const em = new Date().toISOString()
+    for (const [ins, q] of qtds) {
+      const it = d.itens.find((i) => i.id === ins)
+      const c = it?.custoUso ?? null
+      if (it) it.saldo = (it.saldo ?? 0) + q / (it.fator ?? 1)
+      d.movimentos.push({ insumoId: ins, tipo: 'saida_perda', quantidade: q, valor: c != null ? -q * c : null, custoMomento: c ?? 0, referenciaTipo: 'perda_estorno', em })
+    }
+    return
+  }
+  const { error } = await db.rpc('fn_estornar_perda', { p_perda: id, p_motivo: motivo })
+  if (error) throw new Error(traduzir(error.message))
+}
+
+// ───────────── Mensagens ─────────────
+
+function traduzir(m: string): string {
+  if (/acesso negado|permission denied|42501/i.test(m)) return 'Seu usuário não tem permissão para isso.'
+  if (/Ja existe sessao de inventario aberta/i.test(m)) return 'Já existe uma contagem aberta. Termine ou cancele antes de começar outra.'
+  if (/Sessao nao esta aberta/i.test(m)) return 'Esta contagem já foi finalizada ou cancelada.'
+  if (/aguardando recontagem/i.test(m)) return 'Há itens marcados para recontagem. Conte de novo antes de finalizar.'
+  return m
+}

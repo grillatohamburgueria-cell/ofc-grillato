@@ -9,7 +9,8 @@ import operacao from '../modules/operacao'
 import historico from '../modules/historico'
 import sanitaria from '../modules/sanitaria'
 import painel from '../modules/painel'
+import estoque from '../modules/estoque'
 import conta from './Seguranca'
 
 // Para adicionar uma área nova: crie src/modules/<area>/index.tsx exportando um AppModule e inclua aqui.
-export const modules: AppModule[] = [diagnostico, financeiro, contas, conciliacao, equipe, cmv, operacao, historico, sanitaria, painel, conta].sort((a, b) => a.order - b.order)
+export const modules: AppModule[] = [diagnostico, financeiro, contas, conciliacao, equipe, cmv, operacao, historico, sanitaria, painel, estoque, conta].sort((a, b) => a.order - b.order)

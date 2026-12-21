@@ -1,0 +1,64 @@
+/* Módulo Estoque: pensado para celular e tablet da cozinha (contagem e perdas). */
+.est { display: grid; gap: 14px; }
+.est > .page-head { margin-bottom: 6px; }
+.est-sub { display: block; color: var(--mute); font-size: 12px; font-weight: 400; }
+.est-legenda { color: var(--mute); font-size: 13px; margin: 10px 0 0; }
+.est-rot { margin: 12px 0 6px; font-size: 13px; color: var(--mute); }
+.est-gap { margin-top: 14px; }
+.est-neg { color: var(--red); }
+.est-selos { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.est-quem { max-width: 360px; }
+.est-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px 14px; align-items: end; }
+.est-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px 14px; }
+.est-check { display: inline-flex; gap: 8px; align-items: center; min-height: 42px; font-size: 14px; cursor: pointer; }
+.est-check input { width: 20px; height: 20px; accent-color: #e8251a; }
+.est-grande { width: 100%; min-height: 52px; font-size: 17px; margin-top: 12px; }
+.est-mini { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.est-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.est-titulo { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: end; margin-bottom: 12px; }
+.est-lista { margin: 6px 0 0; padding-left: 20px; }
+.est-riscado td { color: var(--mute); text-decoration: line-through; }
+.est-riscado td:last-child { text-decoration: none; }
+
+.est-progresso { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin-bottom: 12px; }
+.est-progresso span { display: block; height: 100%; background: var(--ok); }
+
+/* Campo numérico grande com a unidade ao lado */
+.est-num { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.est-num input { font-size: 20px; min-height: 48px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 10px; width: 100%; }
+.est-num input[aria-invalid='true'] { border-color: var(--red); outline-color: var(--red); }
+.est-num > span, .est-num select { font-size: 15px; color: var(--mute); min-width: 3em; }
+.est-num select { min-height: 48px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); padding: 0 6px; }
+
+/* Lista de contagem */
+.est-contar { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.est-contar li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 200px); gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.est-contar li.feito { border-left: 4px solid var(--ok); }
+.est-contar label { cursor: pointer; }
+.est-rodape { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; margin-top: 12px; background: var(--panel); border-top: 1px solid var(--line); z-index: 2; }
+.est-rodape .btn { flex: 1 1 140px; min-height: 48px; }
+.est-rodape .est-cancelar { flex: 0 1 auto; border-color: var(--red); color: var(--red); }
+
+/* Motivos da perda: botões grandes */
+.est-motivos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; margin-bottom: 12px; }
+.est-motivos button { min-height: 56px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--ink); font-weight: 600; cursor: pointer; text-align: center; }
+.est-motivos button.ativo { border: 2px solid var(--red); background: var(--red-soft); }
+.est-previa { margin-top: 12px; padding: 10px 12px; background: var(--panel-2); border-radius: var(--radius); font-size: 14px; }
+.est-previa ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* Histórico de contagens */
+.est-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.est-hist-linha { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); cursor: pointer; }
+.est-hist-dir { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.est-detalhe { padding: 6px 4px 12px; }
+
+/* Tabelas viram cartões no celular */
+@media (max-width: 640px) {
+  .est-tabela thead { display: none; }
+  .est-tabela tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+  .est-tabela td { border: 0; padding: 2px 0; text-align: left !important; }
+  .est-tabela td:first-child { grid-column: 1 / -1; }
+  .est-tabela td[data-r]:not(:first-child)::before { content: attr(data-r); display: block; font-size: 11px; color: var(--mute); }
+  .est-contar li { grid-template-columns: 1fr; }
+  .est-hist-dir { align-items: flex-start; }
+}
