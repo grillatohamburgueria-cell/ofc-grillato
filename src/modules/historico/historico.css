@@ -1,0 +1,48 @@
+/* Histórico de mudanças (módulo historico). Usa as variáveis de src/ui/styles.css. */
+.hi { display: grid; gap: 16px; min-width: 0; }
+.hi > .page-head { margin-bottom: 0; }
+
+.hi-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; align-items: end; padding: 14px 16px; }
+.hi-filtros .hi-busca { grid-column: span 2; }
+.hi-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mute); min-height: 32px; }
+.hi-check input { width: 18px; height: 18px; }
+@media (max-width: 520px) {
+  .hi-filtros { grid-template-columns: 1fr 1fr; padding: 12px; }
+  .hi-filtros .hi-busca { grid-column: 1 / -1; }
+}
+
+.hi-link { background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; }
+
+.hi-dia { display: grid; gap: 8px; }
+.hi-dia > h2 { font-size: 15px; color: var(--mute); padding: 0 4px; margin: 4px 0 0; }
+.hi-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+.hi-item { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--radius); padding: 10px 12px; min-width: 0; }
+.hi-item.ins { border-left-color: var(--ok); }
+.hi-item.upd { border-left-color: var(--blue); }
+.hi-item.del { border-left-color: var(--red); }
+.hi-linha { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; }
+.hi-linha time { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--mute); padding-top: 2px; }
+.hi-texto { min-width: 0; display: grid; gap: 6px; }
+.hi-texto p { margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.hi-selos { display: flex; flex-wrap: wrap; gap: 6px; }
+.hi-ver { min-height: 36px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+@media (max-width: 520px) {
+  .hi-linha { grid-template-columns: auto 1fr; }
+  .hi-ver { grid-column: 1 / -1; justify-self: start; }
+}
+
+.hi-det { margin-top: 10px; display: grid; gap: 10px; border-top: 1px dashed var(--line); padding-top: 10px; min-width: 0; }
+.hi-sub { display: grid; gap: 6px; min-width: 0; }
+.hi-sub > p { margin: 0; font-size: 14px; }
+.hi-nota { margin: 0; font-size: 13px; color: var(--mute); overflow-wrap: anywhere; }
+
+.hi-diff { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.hi-diff th, .hi-diff td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.hi-diff thead th { font-size: 12px; color: var(--mute); font-weight: 600; }
+.hi-diff tbody th { font-weight: 600; width: 32%; color: var(--mute); }
+.hi-diff td.antes { color: var(--mute); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--red) 60%, transparent); }
+.hi-diff td.depois { font-weight: 600; }
+.hi-diff.simples td.antes { text-decoration: none; color: inherit; }
+
+.hi-mais { display: grid; justify-items: center; gap: 8px; }
