@@ -5,7 +5,8 @@
 //   supabase functions deploy webhook-foody --no-verify-jwt
 //
 // Segurança:
-// - Falha FECHADA: sem o segredo FOODY_WEBHOOK_TOKEN (16+ caracteres) recusa tudo.
+// - Falha FECHADA: sem o segredo FOODY_WEBHOOK_TOKEN (16+ caracteres) e sem o hash do token no banco
+//   (seguranca.foody_token, lido por fn_foody_token_hash, só service_role), recusa tudo.
 // - O token pode vir em Authorization: Bearer, em x-webhook-token / x-foody-token / x-api-key / token,
 //   em ?token= na URL, ou como assinatura X-App-Signature (HMAC-SHA256 do corpo, padrão Open Delivery).
 //   Comparação em tempo constante.
@@ -29,6 +30,13 @@ async function hmacHex(segredo: string, texto: string): Promise<string> {
   return [...new Uint8Array(s)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Modo sem segredo no painel: o banco guarda só o SHA-256 do token (fn_foody_token_hash). */
+async function autorizadoPorHash(req: Request, url: URL, hash: string): Promise<boolean> {
+  let ok = false;
+  for (const t of tokensRecebidos(req.headers, url)) if (t.length >= 16 && await iguaisSeguro(await sha256Hex(t), hash)) ok = true;
+  return ok;
+}
+
 async function autorizado(req: Request, url: URL, corpo: string, segredo: string): Promise<boolean> {
   let ok = false;
   // Compara todos (sem sair no primeiro) para não vazar tempo.
@@ -47,7 +55,12 @@ Deno.serve(async (req: Request) => {
   const ip = ipDe(req);
   try {
     const segredo = Deno.env.get("FOODY_WEBHOOK_TOKEN") ?? "";
-    if (segredo.length < 16) return resposta(req, falha("Webhook não configurado."), 503);
+    let hashBanco = "";
+    if (segredo.length < 16) {
+      const { data } = await servico().rpc("fn_foody_token_hash");
+      hashBanco = typeof data === "string" && /^[0-9a-f]{64}$/.test(data) ? data : "";
+      if (!hashBanco) return resposta(req, falha("Webhook não configurado."), 503);
+    }
     const chaveIp = `webhook_foody:${ip}`;
     if (!(await limiteLivre(chaveIp, 20, 900))) return resposta(req, falha("Muitas tentativas."), 429);
 
@@ -56,7 +69,8 @@ Deno.serve(async (req: Request) => {
     if (bruto.length > MAX) return resposta(req, falha("Conteúdo grande demais."), 413);
 
     const url = new URL(req.url);
-    if (!(await autorizado(req, url, bruto, segredo))) {
+    const ok = segredo.length >= 16 ? await autorizado(req, url, bruto, segredo) : await autorizadoPorHash(req, url, hashBanco);
+    if (!ok) {
       await registrarTentativa(chaveIp);
       return resposta(req, falha("Não autorizado."), 401);
     }
