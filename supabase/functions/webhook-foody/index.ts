@@ -41,6 +41,8 @@ async function autorizado(req: Request, url: URL, corpo: string, segredo: string
 }
 
 Deno.serve(async (req: Request) => {
+  // Teste de conexão feito pelo painel do Foody ao criar o gatilho: responde OK sem processar nada.
+  if (req.method === "GET" || req.method === "HEAD") return resposta(req, { ok: true, servico: "webhook-foody" }, 200);
   if (req.method !== "POST") return resposta(req, falha("Use POST."), 405);
   const ip = ipDe(req);
   try {
