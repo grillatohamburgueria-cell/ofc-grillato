@@ -293,3 +293,121 @@ export function montarHistorico(msgs: MensagemSalva[], max = 16): { role: "user"
   while (ok.length && ok[0].role !== "user") ok.shift();
   return ok;
 }
+
+// ---------------------------------------------------------------------------
+// Ferramentas descritas uma vez só, em JSON Schema simples; cada provedor de IA
+// (provedores/anthropic.ts, provedores/gemini.ts) converte para o formato dele.
+
+export type EsquemaJson = {
+  type: "object" | "string" | "integer" | "number" | "boolean" | "array";
+  description?: string;
+  enum?: readonly string[];
+  properties?: Record<string, EsquemaJson>;
+  required?: readonly string[];
+  items?: EsquemaJson;
+  additionalProperties?: boolean;
+};
+export type DefinicaoFerramenta = { descricao: string; parametros: EsquemaJson };
+
+const objeto = (properties: Record<string, EsquemaJson>): EsquemaJson => ({ type: "object", properties, additionalProperties: false });
+const PERIODO: Record<string, EsquemaJson> = {
+  inicio: { type: "string", description: "Data inicial AAAA-MM-DD (opcional)." },
+  fim: { type: "string", description: "Data final AAAA-MM-DD (opcional)." },
+};
+
+export const DEFINICOES: Record<NomeFerramenta, DefinicaoFerramenta> = {
+  resumo_caixa: {
+    descricao: "Saldo de cada conta bancária sincronizada e o saldo consolidado da empresa (sem contas pessoais e sem a fatura do cartão). Use para 'quanto tenho', 'quanto posso gastar', 'por que o caixa está negativo'.",
+    parametros: objeto({}),
+  },
+  contas_a_pagar: {
+    descricao: "Boletos e contas a pagar por vencimento, com totais por situação. Padrão: pendentes (em aberto + atrasadas) de 60 dias atrás até 30 dias à frente.",
+    parametros: objeto({ ...PERIODO, status: { type: "string", enum: STATUS_CONTAS } }),
+  },
+  extrato: {
+    descricao: "Movimentações do extrato bancário (entradas positivas, saídas negativas) com total por grupo. Padrão: últimos 30 dias. 'sem_grupo' = ainda não classificadas.",
+    parametros: objeto({
+      ...PERIODO,
+      grupo: { type: "string", description: "Filtra por grupo (ex.: insumos, folha, divida, receita_vendas, sem_grupo, todos)." },
+      busca: { type: "string", description: "Trecho da descrição (ex.: nome do fornecedor)." },
+      limite: { type: "integer", description: `Quantas movimentações listar (1 a ${MAX_LINHAS}).` },
+    }),
+  },
+  vendas: {
+    descricao: "Vendas (pedidos concluídos) por canal e por dia: quantidade, total, descontos, taxas e ticket médio. É faturamento, não dinheiro na conta. Padrão: últimos 30 dias.",
+    parametros: objeto({ ...PERIODO, canal: { type: "string", enum: CANAIS } }),
+  },
+  cmv_produtos: {
+    descricao: "CMV (custo dos ingredientes pela ficha técnica) e margem de cada produto do cardápio, incluindo margem de contribuição no iFood e no canal direto.",
+    parametros: objeto({ busca: { type: "string", description: "Trecho do nome do produto." }, limite: { type: "integer" } }),
+  },
+  estoque_insumos: {
+    descricao: "Insumos com estoque atual, estoque mínimo e custo unitário. somente_baixo=true lista só os que estão abaixo do mínimo.",
+    parametros: objeto({ somente_baixo: { type: "boolean" }, busca: { type: "string" }, limite: { type: "integer" } }),
+  },
+  plano_custos_fixos: {
+    descricao: "Plano de custos fixos mensais (aluguel, salários, sistemas...): valor, dia de vencimento, prioridade e total do mês.",
+    parametros: objeto({}),
+  },
+  simulador_base: {
+    descricao: "Base do simulador de lucro: vendas, descontos e CMV por canal na janela recente, movimentações de 90 dias por grupo e premissas (taxas, metas).",
+    parametros: objeto({}),
+  },
+};
+
+/** Nome amigável mostrado na tela enquanto a IA consulta ("Consultando vendas…"). */
+export const ROTULO: Record<NomeFerramenta, string> = {
+  resumo_caixa: "saldos das contas",
+  contas_a_pagar: "contas a pagar",
+  extrato: "extrato bancário",
+  vendas: "vendas",
+  cmv_produtos: "CMV dos produtos",
+  estoque_insumos: "estoque",
+  plano_custos_fixos: "custos fixos",
+  simulador_base: "base do simulador",
+};
+
+// ---------------------------------------------------------------------------
+// Provedor de IA e o contrato comum entre index.ts e os provedores.
+
+export const MAX_VOLTAS = 6; // chamadas ao modelo por mensagem
+export const ORCAMENTO_TOKENS = 150_000; // entrada + saída somadas por mensagem; passou disso, responde sem mais consultas
+export const MAX_TOKENS_RESPOSTA = 8000; // por chamada ao modelo (inclui o raciocínio)
+
+export type Provedor = "gemini" | "anthropic";
+
+/**
+ * Qual IA usar. SUPORTE_PROVEDOR manda, se a chave dele existir; senão Gemini (gratuito)
+ * quando houver GEMINI_API_KEY, senão Anthropic. null = nenhum configurado (503).
+ */
+export function escolherProvedor(cfg: { provedor?: string | null; temGemini: boolean; temAnthropic: boolean }): Provedor | null {
+  const p = (cfg.provedor ?? "").trim().toLowerCase();
+  if (p === "gemini") return cfg.temGemini ? "gemini" : null;
+  if (p === "anthropic") return cfg.temAnthropic ? "anthropic" : null;
+  if (cfg.temGemini) return "gemini";
+  if (cfg.temAnthropic) return "anthropic";
+  return null;
+}
+
+export type ResultadoFerramenta = { ok: boolean; conteudo: string };
+
+/** O que index.ts entrega a um provedor para responder uma mensagem. */
+export type ContextoChat = {
+  sistema: string;
+  historico: { role: "user" | "assistant"; content: string }[];
+  /** Linha "[Contexto do sistema: hoje é ...]" enviada junto com a pergunta. */
+  contexto: string;
+  mensagem: string;
+  ferramentas: NomeFerramenta[];
+  /** Valida e executa a ferramenta (e avisa a tela). Nunca lança. */
+  rodarFerramenta: (nome: string, args: unknown) => Promise<ResultadoFerramenta>;
+  /** Manda um pedaço de texto para a tela; `volta` separa o texto de voltas diferentes. */
+  texto: (t: string, volta: number) => void;
+  signal: AbortSignal;
+};
+
+/** erro: mensagem amigável para a tela (null = deu certo). modelo: gravado em suporte_mensagens. */
+export type ResultadoChat = { erro: string | null; tokensEntrada: number; tokensSaida: number; modelo: string };
+
+export const AVISO_RECUSA = "Não consigo ajudar com esse pedido. Posso responder dúvidas sobre o GRILLATO OS e os números da Grillato.";
+export const AVISO_CORTADA = "(Resposta cortada por tamanho. Peça um resumo menor.)";

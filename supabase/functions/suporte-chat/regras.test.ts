@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  agregarVendas, buscaSegura, dataValida, diaLocal, ferramentasDoPapel, hojeLocal, limitarTexto, limparMensagem,
+  agregarVendas, buscaSegura, dataValida, DEFINICOES, diaLocal, escolherProvedor, ferramentasDoPapel, hojeLocal, limitarTexto, limparMensagem,
   montarHistorico, resumirSaldos, validarChamada,
 } from './regras'
 
@@ -91,5 +91,28 @@ describe('texto e histórico', () => {
       { papel: 'user', conteudo: '  ' },
     ])
     expect(h).toEqual([{ role: 'user', content: 'p1' }, { role: 'assistant', content: 'r1' }])
+  })
+})
+
+describe('escolherProvedor', () => {
+  it('Gemini (gratuito) é o padrão quando há chave', () => {
+    expect(escolherProvedor({ temGemini: true, temAnthropic: true })).toBe('gemini')
+    expect(escolherProvedor({ temGemini: false, temAnthropic: true })).toBe('anthropic')
+    expect(escolherProvedor({ temGemini: false, temAnthropic: false })).toBeNull()
+  })
+  it('SUPORTE_PROVEDOR manda, mas exige a chave dele', () => {
+    expect(escolherProvedor({ provedor: 'anthropic', temGemini: true, temAnthropic: true })).toBe('anthropic')
+    expect(escolherProvedor({ provedor: ' Gemini ', temGemini: true, temAnthropic: false })).toBe('gemini')
+    expect(escolherProvedor({ provedor: 'anthropic', temGemini: true, temAnthropic: false })).toBeNull()
+    expect(escolherProvedor({ provedor: 'outro', temGemini: false, temAnthropic: true })).toBe('anthropic')
+  })
+})
+
+describe('DEFINICOES', () => {
+  it('toda ferramenta tem descrição e esquema de objeto', () => {
+    for (const nome of ferramentasDoPapel('admin')) {
+      expect(DEFINICOES[nome].descricao.length).toBeGreaterThan(20)
+      expect(DEFINICOES[nome].parametros.type).toBe('object')
+    }
   })
 })
