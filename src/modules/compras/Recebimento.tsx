@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { addDays, dateBR, number, today } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
+import { focarCampo, LeitorCodigo, type Achado } from '../../lib/codigo/LeitorCodigo'
 import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHead, Source } from '../../ui/components'
 import { gravarRecebedor, lerRecebedor, listarPedidos, listarRecebimentos, MigracaoPendente, registrarRecebimento } from './api'
 import { conservacaoPorCategoria, LIMITE_PADRAO, problemasDoItem, temperaturaOk, type ProblemaItem } from './regras'
@@ -123,6 +124,13 @@ function Conferir({ idx, alvo, voltar, aoSalvar }: { idx: Indice; alvo: Alvo; vo
   const problemas = linhas.map((l) => problemasDoItem(l, hoje))
   const faltaTemp = linhas.filter((l) => l.conservacao !== 'ambiente' && l.temperatura == null).length
   const comProblema = problemas.filter((p) => p.length).length
+  const itensLeitor = useMemo(() => idx.insumos.filter((i) => i.ativo).map((i) => ({ id: i.id, nome: i.nome, sub: i.categoria, unidade: i.unidadeCompra })), [idx])
+  // Bipou um produto da entrega: vai até a linha dele e põe o cursor em "Chegou".
+  const aoBipar = ({ insumoId, nome }: Achado) => {
+    const k = linhas.findIndex((l) => l.insumoId === insumoId)
+    if (k < 0) return `${nome} não está nesta entrega. Confira se veio a mais ou se é de outro pedido.`
+    focarCampo(`rq-${k}`)
+  }
 
   const salvar = async (recusar: boolean) => {
     setErro(undefined)
@@ -150,6 +158,7 @@ function Conferir({ idx, alvo, voltar, aoSalvar }: { idx: Indice; alvo: Alvo; vo
   return (
     <Card title={`Conferindo: ${nomeForn(idx, fornecedorId)}`} right={<button className="btn ghost cp-mini" onClick={voltar}>Trocar</button>}>
       <label className="field cp-quem"><span>Quem recebeu</span><input value={quem} maxLength={60} onChange={(e) => setQuem(e.target.value)} placeholder="Seu nome" /></label>
+      <LeitorCodigo itens={itensLeitor} aoAchar={aoBipar} dica="Bipe cada produto que chegou para achar a linha dele." />
       <p className="cp-legenda">Temperatura de referência na chegada: refrigerado até {LIMITE_PADRAO.refrigerado} °C, congelado {LIMITE_PADRAO.congelado} °C ou menos. Se o rótulo pedir outra, vale o rótulo.</p>
       <ul className="cp-receb">
         {linhas.map((l, k) => {
@@ -162,7 +171,7 @@ function Conferir({ idx, alvo, voltar, aoSalvar }: { idx: Indice; alvo: Alvo; vo
               </div>
               <div className="cp-receb-grade">
                 <label className="field"><span>Chegou{l.quantidadeEsperada != null ? ` (esperado ${number(l.quantidadeEsperada)} ${l.unidade ?? ''})` : ''}</span>
-                  <input inputMode="decimal" value={l.qtdTxt} onChange={(e) => mudar(k, { qtdTxt: e.target.value })} />
+                  <input id={`rq-${k}`} inputMode="decimal" value={l.qtdTxt} onChange={(e) => mudar(k, { qtdTxt: e.target.value })} />
                 </label>
                 <label className="field"><span>Conservação</span>
                   <select value={l.conservacao} onChange={(e) => mudar(k, { conservacao: e.target.value as Conservacao })}>
