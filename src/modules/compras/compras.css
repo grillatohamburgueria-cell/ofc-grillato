@@ -1,0 +1,75 @@
+/* Módulo Compras. Pensado primeiro para celular (recebimento na porta da cozinha). */
+.cp { display: grid; gap: 14px; }
+.cp > .page-head { margin-bottom: 6px; }
+.cp-sub { display: block; color: var(--mute); font-size: 12px; font-weight: 400; }
+.cp-legenda { color: var(--mute); font-size: 13px; margin: 10px 0 0; }
+.cp-h4 { margin: 16px 0 6px; font-size: 14px; }
+.cp-mini { min-height: 36px !important; padding: 0 12px !important; font-size: 13px; }
+.cp-grande { min-height: 52px; font-size: 17px; flex: 1 1 260px; }
+.cp-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.cp-busca { max-width: 420px; }
+.cp-filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px 14px; margin-bottom: 8px; }
+.cp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px 14px; }
+.cp-form .cp-largo { grid-column: 1 / -1; }
+.cp-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14px; }
+.cp-dl dt { color: var(--mute); }
+.cp-dl dd { margin: 0; overflow-wrap: anywhere; }
+.cp-resumo { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 14px; color: var(--mute); }
+.cp-resumo b { color: var(--ink); }
+.cp-alerta { color: var(--red); }
+.cp-link { background: none; border: 0; padding: 0; color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.cp-clicavel { cursor: pointer; }
+.cp-hist { background: var(--panel-2); }
+.cp-ruim { border-color: var(--red) !important; background: var(--red-soft) !important; }
+
+/* Cartões clicáveis (listas) */
+.cp-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.cp-card-link { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-height: 64px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); text-decoration: none; height: 100%; }
+.cp-card-link:hover { border-color: var(--ink); }
+.cp-card-link small { color: var(--mute); font-size: 13px; }
+.cp-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; padding-top: 4px; }
+.cp-valor { margin-left: auto; font-family: var(--font-head); }
+
+/* Listas simples */
+.cp-lista { list-style: none; margin: 0; padding: 0; }
+.cp-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cp-lista.compacta li { padding: 5px 0; font-size: 14px; }
+.cp-dir { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; text-align: right; }
+
+/* Itens (nota, lista de compras, pedido) */
+.cp-itens { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cp-itens > li { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; background: var(--panel); }
+.cp-itens > li.pendente { border-color: var(--warn); background: var(--warn-soft); }
+.cp-itens .cp-botoes { margin-top: 6px; }
+.cp-item-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.cp-qtd { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.cp-qtd input { width: 80px; font-size: 16px; min-height: 42px; padding: 4px 8px; text-align: right; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.cp-ligar { display: grid; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.cp-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px 14px; margin-top: 12px; }
+.cp-previa { margin-top: 10px; font-size: 14px; }
+.cp-previa summary { cursor: pointer; color: var(--blue); min-height: 32px; }
+.cp-previa pre { white-space: pre-wrap; background: var(--panel-2); padding: 10px; border-radius: var(--radius); font: 14px/1.5 var(--font); margin: 6px 0 0; }
+.cp-tabela td { vertical-align: middle; }
+
+/* Importar */
+.cp-imp { display: grid; gap: 10px; max-width: 620px; }
+.cp-imp p { margin: 0; }
+.cp-arquivo { position: relative; overflow: hidden; min-height: 52px; }
+.cp-arquivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* Recebimento */
+.cp-escolha { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cp-opcao { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 14px; min-height: 64px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--ink); cursor: pointer; font-size: 16px; }
+.cp-opcao small { color: var(--mute); font-size: 13px; }
+.cp-opcao:hover { border-color: var(--ink); }
+.cp-quem { max-width: 360px; }
+.cp-receb { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.cp-receb > li { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; background: var(--panel); display: grid; gap: 8px; }
+.cp-receb > li.problema { border-color: var(--red); }
+.cp-receb-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px 12px; }
+.cp-check-in { display: inline-flex; gap: 10px; align-items: center; font-size: 15px; cursor: pointer; min-height: 44px; }
+.cp-check-in input { width: 24px; height: 24px; accent-color: #0f7b3c; flex: none; }
+@media (max-width: 520px) {
+  .cp-item-topo { flex-wrap: wrap; }
+  .cp-botoes > .btn, .cp-botoes > a.btn { flex: 1 1 auto; }
+}
