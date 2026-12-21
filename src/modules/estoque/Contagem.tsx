@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHead, Source, Stat } from '../../ui/components'
 import { money, number } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
+import { focarCampo, LeitorCodigo, type Achado } from '../../lib/codigo/LeitorCodigo'
 import {
   abrirContagem, cancelarContagem, finalizarContagem, itensDaContagem, listarContagens, registrarContagem, type ModoGravacao,
 } from './api'
@@ -94,7 +95,9 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
   const [ok, setOk] = useState<string>()
   const [ocupado, setOcupado] = useState(false)
   const [modo, setModo] = useState<ModoGravacao | null>(null)
+  const [somar, setSomar] = useState(() => { try { return localStorage.getItem('gos-contagem-somar') === '1' } catch { return false } })
   const pendentes = Object.keys(rasc).length
+  const itensLeitor = useMemo(() => [...itens.values()].map((i) => ({ id: i.id, nome: i.nome, sub: i.categoria, unidade: i.unidadeCompra })), [itens])
 
   useEffect(() => {
     if (!pendentes) return
@@ -150,6 +153,23 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
     try { await cancelarContagem(sessao.id); onFim() } catch (e) { setErro(erroTxt(e)) } finally { setOcupado(false) }
   }
 
+  // Leitor de código de barras: acha o item, mostra mesmo se um filtro escondia e põe o cursor na quantidade.
+  const aoBipar = ({ insumoId, fator, nome }: Achado) => {
+    const ic = todos.find((x) => x.insumoId === insumoId)
+    if (!ic) return `${nome} não está nesta contagem.`
+    if (!lista.some((x) => x.ic.insumoId === insumoId)) { setBusca(''); setCat(''); setSoFaltam(false) }
+    focarCampo(`c-${insumoId}`)
+    if (!somar) return
+    // Atualização em função do valor mais novo (a bipada pode chegar no meio de uma digitação).
+    setRasc((r) => {
+      const n = lerNumero(r[insumoId] ?? (ic.contado == null ? '' : String(ic.contado)))
+      const total = Math.round(((n == null || Number.isNaN(n) ? 0 : n) + fator) * 1000) / 1000
+      return { ...r, [insumoId]: String(total).replace('.', ',') }
+    })
+    return { ok: `${nome}: +${number(fator)} ${itens.get(insumoId)?.unidadeCompra ?? ''}` }
+  }
+  const trocarSomar = (v: boolean) => { setSomar(v); try { localStorage.setItem('gos-contagem-somar', v ? '1' : '0') } catch { /* sem armazenamento */ } }
+
   const avisoAntigo = modo === 'antigo' && (
     <Notice>O banco ainda não tem a atualização do estoque. A contagem funciona, mas ao finalizar o saldo passa a ser exatamente o contado (vendas feitas entre a contagem e a finalização somem do saldo). Finalize logo depois de contar.</Notice>
   )
@@ -202,6 +222,8 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
       <div className="est-progresso" role="progressbar" aria-valuemin={0} aria-valuemax={todos.length} aria-valuenow={contados} aria-label="Itens contados">
         <span style={{ width: `${todos.length ? (100 * contados) / todos.length : 0}%` }} />
       </div>
+      <LeitorCodigo itens={itensLeitor} aoAchar={aoBipar} dica={somar ? 'Somando: cada bipe soma 1 embalagem na quantidade.' : 'Bipe o produto para achar o item; digite a quantidade.'} />
+      <label className="est-check"><input type="checkbox" checked={somar} onChange={(e) => trocarSomar(e.target.checked)} /> Somar a cada bipe (bipe cada embalagem em vez de digitar)</label>
       <div className="est-filtros">
         <label className="field"><span>Buscar</span><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do insumo" /></label>
         <label className="field"><span>Categoria</span>

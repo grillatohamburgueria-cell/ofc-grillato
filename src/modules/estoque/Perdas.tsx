@@ -3,6 +3,7 @@ import { Bars, Card, Empty, ErrorBox, Loading, Notice, PageHead, Source, Stat } 
 import { addDays, money, number, today } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import { useAsync } from '../../lib/useAsync'
+import { focarCampo, LeitorCodigo, type Achado } from '../../lib/codigo/LeitorCodigo'
 import { carregarPerdas, estornarPerda, registrarPerda } from './api'
 import { explodirProduto, paraUso, valorPerda } from './regras'
 import { MOTIVOS, rotuloMotivo, type ItemEstoque, type MotivoPerda } from './tipos'
@@ -77,6 +78,20 @@ function NovaPerda({ itens, produtos, fichas, onFeito }: {
     return { ex, v: valorPerda(ex.insumos, new Map(itens.map((i) => [i.id, i.custoUso]))) }
   }, [itemId, qtdUsoV, tipo, fichas, itens])
 
+  const itensLeitor = useMemo(() => itens.map((i) => ({ id: i.id, nome: i.nome, sub: i.categoria, unidade: i.unidadeCompra })), [itens])
+  // Bipou a embalagem: vira perda de insumo, já com 1 embalagem (o "fator" do código) na unidade de compra.
+  const aoBipar = ({ insumoId, fator }: Achado) => {
+    const it = porId.get(insumoId)
+    if (!it) return 'Este insumo não está ativo no estoque.'
+    const txt = String(Math.round(fator * 1000) / 1000).replace('.', ',')
+    setTipo('insumo'); setItemId(insumoId); setBusca(''); setErro(undefined); setOk(undefined)
+    if (it.unidadeCompra === it.unidadeUso) { setUnidade('uso'); setQtdTxt(txt) }
+    else if (it.fator) { setUnidade('compra'); setQtdTxt(txt) }
+    else { setUnidade('uso'); setQtdTxt('') }
+    focarCampo('perda-qtd', document.getElementById('perda-qtd')?.closest('label'))
+    return { ok: `${it.nome}: confira a quantidade e escolha o motivo.` }
+  }
+
   const trocarTipo = (t: 'produto' | 'insumo') => { setTipo(t); setItemId(''); setBusca(''); setQtdTxt(t === 'produto' ? '1' : ''); setUnidade('uso') }
 
   const registrar = async () => {
@@ -102,6 +117,7 @@ function NovaPerda({ itens, produtos, fichas, onFeito }: {
         <button role="tab" aria-selected={tipo === 'produto'} onClick={() => trocarTipo('produto')}>Produto pronto</button>
         <button role="tab" aria-selected={tipo === 'insumo'} onClick={() => trocarTipo('insumo')}>Insumo</button>
       </div>
+      <LeitorCodigo itens={itensLeitor} aoAchar={aoBipar} dica="Bipe a embalagem perdida para achar o insumo." />
       <div className="est-form">
         <label className="field"><span>Buscar {tipo === 'produto' ? 'produto' : 'insumo'}</span>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Digite parte do nome" />
@@ -114,7 +130,7 @@ function NovaPerda({ itens, produtos, fichas, onFeito }: {
         </label>
         <label className="field"><span>Quantidade</span>
           <span className="est-num">
-            <input inputMode="decimal" value={qtdTxt} onChange={(e) => setQtdTxt(e.target.value)} placeholder="0" aria-invalid={qtd != null && !qtdOk} />
+            <input id="perda-qtd" inputMode="decimal" value={qtdTxt} onChange={(e) => setQtdTxt(e.target.value)} placeholder="0" aria-invalid={qtd != null && !qtdOk} />
             {tipo === 'produto' ? <span>unidade(s)</span> : ins && (
               <select value={unidade} onChange={(e) => setUnidade(e.target.value as 'uso' | 'compra')} aria-label="Unidade">
                 <option value="uso">{ins.unidadeUso}</option>

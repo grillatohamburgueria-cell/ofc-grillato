@@ -1,0 +1,51 @@
+/* Leitor de código de barras (Recebimento, Contagem, Perdas). */
+.cod-barra { display: grid; gap: 6px; margin: 4px 0 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--panel-2); }
+.cod-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cod-camera-btn { min-height: 44px; }
+.cod-manual { display: flex; gap: 6px; flex: 1 1 220px; }
+.cod-manual input { flex: 1; min-width: 0; font-size: 16px; min-height: 44px; padding: 6px 10px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.cod-manual .btn { min-height: 44px; }
+.cod-dica { margin: 0; font-size: 13px; color: var(--mute); display: flex; gap: 6px; align-items: center; }
+.cod-ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--mute); flex: none; }
+.cod-ponto.ok { background: var(--ok); }
+.cod-aviso { margin: 0; padding: 6px 10px; border-radius: var(--radius); font-size: 14px; font-weight: 600; }
+.cod-aviso.ok { background: var(--ok-soft); color: var(--ok); }
+.cod-aviso.warn { background: var(--warn-soft); color: var(--warn); }
+.cod-aviso.red { background: var(--red-soft); color: var(--red); }
+
+/* Linha achada pelo leitor */
+.cod-destaque { animation: cod-pisca 2.2s ease both; }
+@keyframes cod-pisca { 0%, 40% { box-shadow: 0 0 0 3px var(--blue); background-color: light-dark(#e3efff, #10243d); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .cod-destaque { animation: none; outline: 3px solid var(--blue); } }
+
+/* Câmera em tela cheia */
+.cod-camera { position: fixed; inset: 0; z-index: 960; background: #000; color: #fff; display: grid; }
+.cod-camera video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cod-mira { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.cod-mira span { width: min(80vw, 420px); height: min(34vw, 180px); border: 3px solid rgba(255, 255, 255, .9); border-radius: 12px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .35); }
+.cod-mira span::after { content: ''; display: block; height: 2px; margin-top: calc(min(34vw, 180px) / 2 - 2px); background: var(--red); opacity: .85; }
+.cod-camera-topo, .cod-camera-base { position: absolute; left: 0; right: 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 14px 16px; padding-top: max(14px, env(safe-area-inset-top)); background: linear-gradient(rgba(0,0,0,.7), transparent); font-weight: 600; }
+.cod-camera-topo { top: 0; }
+.cod-camera-base { bottom: 0; padding-bottom: max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.75)); flex-wrap: wrap; font-weight: 400; font-size: 14px; }
+.cod-camera .btn.ghost { color: #fff; border-color: #fff; min-height: 44px; }
+.cod-camera-erro { position: relative; align-self: center; justify-self: center; margin: 16px; max-width: 460px; padding: 18px; background: #1c2024; border-radius: 12px; display: grid; gap: 12px; }
+.cod-camera-erro p { margin: 0; line-height: 1.5; }
+.cod-camera-erro .btn { background: #fff; color: #000; border-color: #fff; }
+
+/* Janela "Código novo" */
+.cod-overlay { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 16px; background: rgba(8, 10, 12, .55); }
+.cod-modal { width: min(520px, 100%); max-height: min(88vh, 900px); display: flex; flex-direction: column; background: light-dark(#fafbfc, #1c2025); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.cod-modal > header { display: flex; justify-content: space-between; gap: 10px; align-items: start; padding: 16px 18px 8px; }
+.cod-modal > header p { margin: 4px 0 0; color: var(--mute); font-size: 13px; }
+.cod-modal > header p b { word-break: break-all; color: var(--ink); }
+.cod-modal-corpo { padding: 4px 18px 14px; overflow-y: auto; display: grid; gap: 10px; }
+.cod-modal > footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 16px; border-top: 1px solid var(--line); }
+.cod-opcoes { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 46vh; overflow-y: auto; }
+.cod-opcoes button { width: 100%; text-align: left; display: grid; gap: 2px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius); background: light-dark(#eef1f3, #262b31); cursor: pointer; }
+.cod-opcoes button:hover, .cod-opcoes button:focus-visible { border-color: var(--ink); }
+.cod-opcoes small { color: var(--mute); }
+.cod-escolhido { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .cod-overlay { padding: 0; place-items: end stretch; }
+  .cod-modal { width: 100%; max-height: 92vh; border-radius: 14px 14px 0 0; }
+}
