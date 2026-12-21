@@ -48,14 +48,24 @@ type LinhaEntrega = {
   id: string; data: string; numero_pedido: string | null; canal: string | null; quem_entregou: 'loja' | 'plataforma'; colaborador_id: string | null
   bairro: string | null; distancia_km: number | string | null; taxa_cobrada: number | string | null; valor_pago: number | string | null
   pagamento_id: string | null; observacao: string | null
+  // Colunas da integração Foody (migração 20261221110000); ausentes se ela não foi aplicada.
+  origem?: 'manual' | 'foody' | null; entregador_foody?: string | null; coletado_em?: string | null; entregue_em?: string | null
 }
 const num = (v: number | string | null) => (v == null ? null : Number(v))
 const deEntrega = (r: LinhaEntrega): Entrega => ({
   id: r.id, data: r.data, numeroPedido: r.numero_pedido, canal: r.canal, quemEntregou: r.quem_entregou, colaboradorId: r.colaborador_id,
   bairro: r.bairro, distanciaKm: num(r.distancia_km), taxaCobrada: num(r.taxa_cobrada), valorPago: num(r.valor_pago), pagamentoId: r.pagamento_id,
-  observacao: r.observacao,
+  observacao: r.observacao, origem: r.origem ?? 'manual', entregadorFoody: r.entregador_foody ?? null, coletadoEm: r.coletado_em ?? null, entregueEm: r.entregue_em ?? null,
 })
 const COLS_ENTREGA = 'id, data, numero_pedido, canal, quem_entregou, colaborador_id, bairro, distancia_km, taxa_cobrada, valor_pago, pagamento_id, observacao'
+const COLS_FOODY = `${COLS_ENTREGA}, origem, entregador_foody, coletado_em, entregue_em`
+const faltaColuna = (e: Erro) => !!e && (e.code === '42703' || /column .* does not exist/i.test(e.message ?? ''))
+
+/** Lê entregas com as colunas do Foody; se a migração do Foody ainda não foi aplicada, lê sem elas. */
+async function lerEntregas<R>(montar: (cols: string) => PromiseLike<R & { error: Erro }>): Promise<R & { error: Erro }> {
+  const r = await montar(COLS_FOODY)
+  return faltaColuna(r.error) ? montar(COLS_ENTREGA) : r
+}
 
 type LinhaRegra = {
   id: string; colaborador_id: string; modo: RegraPagamento['modo']; diaria: number | string; valor_entrega: number | string | null; valor_padrao: number | string | null
@@ -84,7 +94,7 @@ export async function carregarDia(data: string): Promise<Dia> {
   const [ent, ped, lista] = await Promise.all([
     db.rpc('fn_entregadores'),
     db.rpc('fn_entregas_pedidos_do_dia', { p_data: data }),
-    db.from('entregas').select(COLS_ENTREGA).eq('data', data).order('created_at'),
+    lerEntregas((cols) => db.from('entregas').select(cols).eq('data', data).order('created_at')),
   ])
   if (faltaMigracao(ent.error) || faltaMigracao(ped.error) || faltaMigracao(lista.error)) return { origem: 'sem_migracao', entregadores: [], pedidos: [], entregas: [] }
   const pedidos = ok(ped as { data: { numero_pedido: string; canal: string; criado_em: string; bairro: string | null; taxa_entrega: number | string | null; distancia_km: number | string | null }[] | null; error: Erro })
@@ -180,7 +190,7 @@ export async function carregarPeriodo(ini: string, fim: string): Promise<Periodo
     }
   }
   const [ent, reg, cfg] = await Promise.all([
-    db.from('entregas').select(COLS_ENTREGA).gte('data', ini).lte('data', fim).order('data').limit(5000),
+    lerEntregas((cols) => db.from('entregas').select(cols).gte('data', ini).lte('data', fim).order('data').limit(5000)),
     db.from('entregas_regras').select('id, colaborador_id, modo, diaria, valor_entrega, valor_padrao, faixas_km, bairros, vigente_desde, observacao').order('vigente_desde'),
     db.from('entregas_config').select('loja_lat, loja_lng').eq('id', 1).maybeSingle(),
   ])

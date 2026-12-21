@@ -59,6 +59,8 @@ export function baseDemo(hoje: string): BaseDemo {
       entregas.push({
         id: `demo-e-${num}`, data, numeroPedido: num, canal, quemEntregou: plataforma ? 'plataforma' : 'loja', colaboradorId: colab,
         bairro: b.nome, distanciaKm: pedidos[pedidos.length - 1].distanciaKm, taxaCobrada: taxa, valorPago: null, pagamentoId: null,
+        // Parte das entregas chega sozinha pelo Foody Delivery (exemplo).
+        ...(colab && k % 3 === 0 ? { origem: 'foody' as const, entregadorFoody: colab === 'demo-3' ? 'Teo Exemplo' : 'Rapidas Exemplo' } : { origem: 'manual' as const }),
       })
     }
   }

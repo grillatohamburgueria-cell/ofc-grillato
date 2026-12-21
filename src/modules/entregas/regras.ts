@@ -37,6 +37,12 @@ export type Entrega = {
   valorPago: number | null
   pagamentoId: string | null
   observacao?: string | null
+  /** 'foody' = criada sozinha pelo aviso do Foody Delivery. */
+  origem?: 'manual' | 'foody'
+  /** Nome do entregador como veio do Foody. */
+  entregadorFoody?: string | null
+  coletadoEm?: string | null
+  entregueEm?: string | null
 }
 
 export const round2 = (v: number) => Math.round(v * 100) / 100

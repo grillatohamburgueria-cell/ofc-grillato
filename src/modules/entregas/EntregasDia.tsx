@@ -74,6 +74,8 @@ export default function EntregasDia() {
     contagem.set(k, (contagem.get(k) ?? 0) + 1)
   }
 
+  const doFoody = entregas.filter((e) => e.origem === 'foody').length
+
   const opcoes = (
     <>
       <option value="">— quem entregou? —</option>
@@ -102,6 +104,7 @@ export default function EntregasDia() {
               <span><b>{pedidos.length - semMarca.length}</b> marcado(s)</span>
               {semMarca.length > 0 && <Badge tone="warn">{semMarca.length} sem marcação</Badge>}
               {[...contagem].map(([k, n]) => <Badge key={k} tone="blue">{k}: {n}</Badge>)}
+              {doFoody > 0 && <Badge tone="ok">{doFoody} marcada(s) pelo Foody</Badge>}
             </div>
           </Card>
 
@@ -128,6 +131,7 @@ export default function EntregasDia() {
                         <b>{hora(p.criadoEm)} · {NOME_CANAL[p.canal] ?? p.canal}</b>
                         <span>{p.bairro ?? 'bairro não informado'}{p.distanciaKm != null ? ` · ${String(p.distanciaKm).replace('.', ',')} km` : ''} · taxa {money(p.taxaEntrega)}</span>
                         <small>pedido {curto(p.numeroPedido)}{e?.pagamentoId ? ' · já pago' : ''}</small>
+                        {e?.origem === 'foody' && <small className="ent-foody">Marcado pelo Foody{e.entregadorFoody ? ` (${e.entregadorFoody})` : ''}{e.entregueEm ? ` · entregue às ${hora(e.entregueEm)}` : ''}</small>}
                       </div>
                       <select value={valor} disabled={ocupado === p.numeroPedido || !!e?.pagamentoId} onChange={(ev) => escolher(p, ev.target.value)} aria-label={`Quem entregou o pedido das ${hora(p.criadoEm)}`}>
                         {opcoes}
@@ -137,10 +141,10 @@ export default function EntregasDia() {
                 })}
               </ul>
             )}
-            <Source>{origem === 'demo' ? 'dados de exemplo (modo demonstração)' : 'anotaai_eventos (via fn_entregas_pedidos_do_dia) e entregas'}</Source>
+            <Source>{origem === 'demo' ? 'dados de exemplo (modo demonstração)' : 'anotaai_eventos (via fn_entregas_pedidos_do_dia), entregas e avisos do Foody'}</Source>
           </Card>
 
-          <Card title="Entrega avulsa" sub="Entrega que não está nos pedidos (ex.: pedido por telefone ou WhatsApp)." right={!avulsa.aberta && <button className="btn ghost" onClick={() => setAvulsa({ ...avulsa, aberta: true })}>+ Registrar</button>}>
+          <Card title="Entrega avulsa" sub="Entrega que não está nos pedidos (ex.: pedido por telefone ou WhatsApp). Entregas do Foody sem pedido achado também aparecem aqui." right={!avulsa.aberta && <button className="btn ghost" onClick={() => setAvulsa({ ...avulsa, aberta: true })}>+ Registrar</button>}>
             {avulsa.aberta && (
               <div className="ent-form">
                 <label className="field">Entregador
@@ -161,7 +165,10 @@ export default function EntregasDia() {
               <ul className="ent-lista">
                 {avulsas.map((e: Entrega) => (
                   <li key={e.id} className="feito">
-                    <div className="ent-ped"><b>{nome(e.colaboradorId)}</b><span>{e.bairro ?? 'bairro não informado'} · taxa {money(e.taxaCobrada)}</span></div>
+                    <div className="ent-ped">
+                      <b>{nome(e.colaboradorId)}</b><span>{e.bairro ?? 'bairro não informado'} · taxa {money(e.taxaCobrada)}</span>
+                      {e.origem === 'foody' && <small className="ent-foody">Veio do Foody{e.observacao ? ` · ${e.observacao.replace(/^Foody: /, '')}` : ''}{e.entregueEm ? ` · entregue às ${hora(e.entregueEm)}` : ''}</small>}
+                    </div>
                     {!e.pagamentoId && <button className="btn ghost" onClick={async () => { try { await desmarcarEntrega(e); reload() } catch (x) { setErro(erroMsg(x)) } }}>Apagar</button>}
                   </li>
                 ))}
