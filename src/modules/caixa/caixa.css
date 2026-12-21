@@ -1,0 +1,5 @@
+/* Módulo Caixa (usa também as classes ent-* de entregas.css). */
+.cx-h4 { margin: 18px 0 4px; font-size: 15px; }
+.cx-sub { display: block; color: var(--mute); font-size: 12px; font-weight: 400; white-space: normal; }
+tr.cx-falta td { background: var(--red-soft); }
+tr.cx-sobra td { background: var(--warn-soft); }
