@@ -302,6 +302,7 @@ function ItemConta({ c, hoje, bancos, sugestao, mov, ocupado, onIgnorar, agir }:
           {!pago && !cartao && <button className="btn" disabled={ocupado} onClick={() => { setDataPag(hoje); setModo('pagar') }}>Marcar como pago</button>}
           {!pago && <button className="btn ghost" disabled={ocupado} onClick={() => { setValorTxt(String(c.valor).replace('.', ',')); setVenc(c.data_vencimento); setModo('editar') }}>Editar</button>}
           {pago && <button className="btn ghost" disabled={ocupado} onClick={() => agir(() => api.desfazerPagamento(c), `Pagamento de “${c.descricao}” desfeito.`)}>Desfazer pagamento</button>}
+          <Link className="ct-hist" to={`/sistema/historico?tabela=contas_a_pagar&id=${encodeURIComponent(c.id)}`}>Histórico deste item</Link>
           {!pago && (
             <button className="btn ghost ct-cancelar" disabled={ocupado} onClick={() => {
               if (confirm(`Cancelar “${c.descricao}” (${money(c.valor)})? Ela sai da lista de contas a pagar.`)) agir(() => api.cancelar(c.id), `“${c.descricao}” cancelada.`)
