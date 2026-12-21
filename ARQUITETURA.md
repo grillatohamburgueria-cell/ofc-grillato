@@ -63,5 +63,11 @@ Antes de usar uma tabela ou visão, confira as colunas em `database.types.ts`.
 ## Chat de suporte (IA)
 
 - **Tela:** botão "Suporte" em todas as páginas (`src/app/suporte/`, incluído no `Shell.tsx`). No `?demo` mostra uma conversa de exemplo, sem chamar a IA.
-- **Servidor:** edge function `suporte-chat` (Claude via `ANTHROPIC_API_KEY` nos Secrets do Supabase). O navegador só fala com o Supabase. A IA só lê dados por ferramentas fixas (`supabase/functions/suporte-chat/regras.ts`); operador só recebe vendas, CMV e estoque. Cota: 20 perguntas/hora e 80/dia por usuário.
+- **Servidor:** edge function `suporte-chat`. O navegador só fala com o Supabase; as chaves ficam nos Secrets do Supabase. A IA só lê dados por ferramentas fixas (`supabase/functions/suporte-chat/regras.ts`); operador só recebe vendas, CMV e estoque. Cota: 20 perguntas/hora e 80/dia por usuário, até 6 chamadas à IA por pergunta.
+- **Provedores de IA** (`supabase/functions/suporte-chat/provedores/`), escolhidos por `SUPORTE_PROVEDOR` (`gemini` | `anthropic`):
+  - **Gemini (padrão, gratuito):** usa a mesma `GEMINI_API_KEY` da leitura de boletos. Modelo em `SUPORTE_MODELO_GEMINI` (padrão `gemini-flash-latest`; se não existir ou a cota dele acabar, tenta `gemini-2.5-flash` e `gemini-flash-lite-latest`). Conversões puras em `gemini_formato.ts` (testadas).
+  - **Anthropic (opcional, pago):** `ANTHROPIC_API_KEY`, modelo em `SUPORTE_MODELO` (padrão `claude-sonnet-5-5`).
+  - Sem `SUPORTE_PROVEDOR`: Gemini se houver `GEMINI_API_KEY`, senão Anthropic se houver `ANTHROPIC_API_KEY`, senão o chat responde "Chat ainda não configurado". O modelo usado fica gravado em `suporte_mensagens.modelo` (ex.: `gemini:gemini-flash-latest`).
+  - Limite gratuito do Google esgotado: o chat avisa "O suporte gratuito atingiu o limite de hoje. Tente mais tarde." Os limites por minuto/dia aparecem no Google AI Studio (mudam com o tempo).
+- **Privacidade (importante):** na camada **gratuita** do Gemini, o Google pode usar as perguntas, as respostas e os dados que as ferramentas enviam (vendas, saldos, contas a pagar, nomes de fornecedores) para melhorar os produtos dele, inclusive com leitura por pessoas. Não cole dados pessoais sensíveis no chat (CPF, senhas, dados de clientes ou funcionários). Ativar o faturamento no Google AI Studio (camada paga) ou usar a Anthropic evita esse uso.
 - **Histórico:** `suporte_conversas` / `suporte_mensagens` (cada usuário lê só as suas; só a função grava).

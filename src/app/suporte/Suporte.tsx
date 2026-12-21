@@ -1,5 +1,5 @@
 // Botão flutuante "Suporte" + painel de chat com a IA (edge function suporte-chat).
-// O navegador fala só com o Supabase (a função); nunca diretamente com a Anthropic.
+// O navegador fala só com o Supabase (a função); nunca diretamente com a IA (Google Gemini ou Anthropic).
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useAuth } from '../../lib/auth'
