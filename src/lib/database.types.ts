@@ -116,6 +116,55 @@ export type Database = {
           },
         ]
       }
+      auditoria_acesso: {
+        Row: {
+          acao: string
+          alvo: string | null
+          alvo_id: string | null
+          ator: string | null
+          ator_email: string | null
+          ator_nome: string | null
+          ator_papel: string | null
+          criado_em: string
+          detalhe: Json | null
+          id: number
+          ip: string | null
+          origem: string
+          qtd: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          acao: string
+          alvo?: string | null
+          alvo_id?: string | null
+          ator?: string | null
+          ator_email?: string | null
+          ator_nome?: string | null
+          ator_papel?: string | null
+          criado_em?: string
+          detalhe?: Json | null
+          id?: never
+          ip?: string | null
+          origem?: string
+          qtd?: number | null
+        }
+        Update: {
+          acao?: string
+          alvo?: string | null
+          alvo_id?: string | null
+          ator?: string | null
+          ator_email?: string | null
+          ator_nome?: string | null
+          ator_papel?: string | null
+          criado_em?: string
+          detalhe?: Json | null
+          id?: never
+          ip?: string | null
+          origem?: string
+          qtd?: number | null
+        }
+        Relationships: []
+      }
       bi_caixa: {
         Row: {
           categoria: string | null
@@ -205,6 +254,95 @@ export type Database = {
           taxas?: number
           tipo?: string | null
           updated_at?: string | null
+        }
+        Relationships: []
+      }
+      caixa_fechamentos: {
+        Row: {
+          aberto_por: string | null
+          conferido_em: string | null
+          conferido_por: string | null
+          created_at: string
+          data: string
+          dinheiro_contado: number | null
+          fechado_em: string | null
+          fechado_por: string | null
+          fechado_por_usuario: string | null
+          id: string
+          nota_gestor: string | null
+          observacao: string | null
+          status: string
+          troco_inicial: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          aberto_por?: string | null
+          conferido_em?: string | null
+          conferido_por?: string | null
+          created_at?: string
+          data: string
+          dinheiro_contado?: number | null
+          fechado_em?: string | null
+          fechado_por?: string | null
+          fechado_por_usuario?: string | null
+          id?: string
+          nota_gestor?: string | null
+          observacao?: string | null
+          status?: string
+          troco_inicial?: number | null
+          updated_at?: string
+        }
+        Update: {
+          aberto_por?: string | null
+          conferido_em?: string | null
+          conferido_por?: string | null
+          created_at?: string
+          data?: string
+          dinheiro_contado?: number | null
+          fechado_em?: string | null
+          fechado_por?: string | null
+          fechado_por_usuario?: string | null
+          id?: string
+          nota_gestor?: string | null
+          observacao?: string | null
+          status?: string
+          troco_inicial?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      caixa_movimentos: {
+        Row: {
+          created_at: string
+          data: string
+          id: string
+          motivo: string | null
+          registrado_por: string | null
+          registrado_por_usuario: string | null
+          tipo: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data: string
+          id?: string
+          motivo?: string | null
+          registrado_por?: string | null
+          registrado_por_usuario?: string | null
+          tipo: string
+          valor: number
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          id?: string
+          motivo?: string | null
+          registrado_por?: string | null
+          registrado_por_usuario?: string | null
+          tipo?: string
+          valor?: number
         }
         Relationships: []
       }
@@ -477,6 +615,7 @@ export type Database = {
           origem: string | null
           pago_automaticamente: boolean
           plano_custo_id: string | null
+          ref_externa: string | null
           status: string
           updated_at: string | null
           valor: number
@@ -502,6 +641,7 @@ export type Database = {
           origem?: string | null
           pago_automaticamente?: boolean
           plano_custo_id?: string | null
+          ref_externa?: string | null
           status?: string
           updated_at?: string | null
           valor: number
@@ -526,6 +666,7 @@ export type Database = {
           origem?: string | null
           pago_automaticamente?: boolean
           plano_custo_id?: string | null
+          ref_externa?: string | null
           status?: string
           updated_at?: string | null
           valor?: number
@@ -890,6 +1031,253 @@ export type Database = {
           },
         ]
       }
+      documentos_validade: {
+        Row: {
+          ativo: boolean
+          aviso_dias: number
+          created_at: string
+          emissao: string | null
+          id: string
+          nome: string
+          numero: string | null
+          observacao: string | null
+          pessoa: string | null
+          tipo: string
+          validade: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          aviso_dias?: number
+          created_at?: string
+          emissao?: string | null
+          id?: string
+          nome: string
+          numero?: string | null
+          observacao?: string | null
+          pessoa?: string | null
+          tipo: string
+          validade?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          aviso_dias?: number
+          created_at?: string
+          emissao?: string | null
+          id?: string
+          nome?: string
+          numero?: string | null
+          observacao?: string | null
+          pessoa?: string | null
+          tipo?: string
+          validade?: string | null
+        }
+        Relationships: []
+      }
+      entregas: {
+        Row: {
+          ajuste_manual: boolean
+          bairro: string | null
+          canal: string | null
+          colaborador_id: string | null
+          coletado_em: string | null
+          created_at: string
+          data: string
+          distancia_km: number | null
+          entregador_foody: string | null
+          entregue_em: string | null
+          foody_pedido_id: string | null
+          id: string
+          numero_pedido: string | null
+          observacao: string | null
+          origem: string
+          pagamento_id: string | null
+          quem_entregou: string
+          registrado_por: string | null
+          registrado_por_usuario: string | null
+          taxa_cobrada: number | null
+          updated_at: string
+          valor_pago: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          ajuste_manual?: boolean
+          bairro?: string | null
+          canal?: string | null
+          colaborador_id?: string | null
+          coletado_em?: string | null
+          created_at?: string
+          data: string
+          distancia_km?: number | null
+          entregador_foody?: string | null
+          entregue_em?: string | null
+          foody_pedido_id?: string | null
+          id?: string
+          numero_pedido?: string | null
+          observacao?: string | null
+          origem?: string
+          pagamento_id?: string | null
+          quem_entregou?: string
+          registrado_por?: string | null
+          registrado_por_usuario?: string | null
+          taxa_cobrada?: number | null
+          updated_at?: string
+          valor_pago?: number | null
+        }
+        Update: {
+          ajuste_manual?: boolean
+          bairro?: string | null
+          canal?: string | null
+          colaborador_id?: string | null
+          coletado_em?: string | null
+          created_at?: string
+          data?: string
+          distancia_km?: number | null
+          entregador_foody?: string | null
+          entregue_em?: string | null
+          foody_pedido_id?: string | null
+          id?: string
+          numero_pedido?: string | null
+          observacao?: string | null
+          origem?: string
+          pagamento_id?: string | null
+          quem_entregou?: string
+          registrado_por?: string | null
+          registrado_por_usuario?: string | null
+          taxa_cobrada?: number | null
+          updated_at?: string
+          valor_pago?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entregas_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entregas_pagamento_id_fkey"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "pagamentos_equipe"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entregas_config: {
+        Row: {
+          id: number
+          loja_lat: number | null
+          loja_lng: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: number
+          loja_lat?: number | null
+          loja_lng?: number | null
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          loja_lat?: number | null
+          loja_lng?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      entregas_regras: {
+        Row: {
+          bairros: NonNullable<Json>
+          colaborador_id: string
+          created_at: string
+          diaria: number
+          faixas_km: NonNullable<Json>
+          id: string
+          modo: string
+          observacao: string | null
+          updated_at: string
+          valor_entrega: number | null
+          valor_padrao: number | null
+          vigente_desde: string
+        }
+        ComputedFields: never
+        Insert: {
+          bairros?: NonNullable<Json>
+          colaborador_id: string
+          created_at?: string
+          diaria?: number
+          faixas_km?: NonNullable<Json>
+          id?: string
+          modo?: string
+          observacao?: string | null
+          updated_at?: string
+          valor_entrega?: number | null
+          valor_padrao?: number | null
+          vigente_desde?: string
+        }
+        Update: {
+          bairros?: NonNullable<Json>
+          colaborador_id?: string
+          created_at?: string
+          diaria?: number
+          faixas_km?: NonNullable<Json>
+          id?: string
+          modo?: string
+          observacao?: string | null
+          updated_at?: string
+          valor_entrega?: number | null
+          valor_padrao?: number | null
+          vigente_desde?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entregas_regras_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      equipamentos_frio: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          modo: string
+          nome: string
+          ordem: number
+          temp_max: number | null
+          temp_min: number | null
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          modo?: string
+          nome: string
+          ordem?: number
+          temp_max?: number | null
+          temp_min?: number | null
+          tipo: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          modo?: string
+          nome?: string
+          ordem?: number
+          temp_max?: number | null
+          temp_min?: number | null
+          tipo?: string
+        }
+        Relationships: []
+      }
       escala: {
         Row: {
           colaborador_id: string
@@ -945,6 +1333,159 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "pagamentos_equipe"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      estoque_perdas: {
+        Row: {
+          created_at: string
+          estornada_em: string | null
+          estornada_por_usuario: string | null
+          id: string
+          insumo_id: string | null
+          itens_sem_custo: number
+          motivo: string
+          motivo_estorno: string | null
+          observacao: string | null
+          ocorrida_em: string
+          produto_id: string | null
+          quantidade: number
+          registrado_por: string | null
+          registrado_por_usuario: string | null
+          tipo_item: string
+          unidade: string
+          valor_custo: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          estornada_em?: string | null
+          estornada_por_usuario?: string | null
+          id?: string
+          insumo_id?: string | null
+          itens_sem_custo?: number
+          motivo: string
+          motivo_estorno?: string | null
+          observacao?: string | null
+          ocorrida_em?: string
+          produto_id?: string | null
+          quantidade: number
+          registrado_por?: string | null
+          registrado_por_usuario?: string | null
+          tipo_item: string
+          unidade: string
+          valor_custo?: number | null
+        }
+        Update: {
+          created_at?: string
+          estornada_em?: string | null
+          estornada_por_usuario?: string | null
+          id?: string
+          insumo_id?: string | null
+          itens_sem_custo?: number
+          motivo?: string
+          motivo_estorno?: string | null
+          observacao?: string | null
+          ocorrida_em?: string
+          produto_id?: string | null
+          quantidade?: number
+          registrado_por?: string | null
+          registrado_por_usuario?: string | null
+          tipo_item?: string
+          unidade?: string
+          valor_custo?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estoque_perdas_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "insumos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_estoque_alerta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_insumos_sem_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_insumos_sem_ean"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_alertas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "produtos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "v_cmv_composto"
+            referencedColumns: ["produto_id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "v_cmv_produto"
+            referencedColumns: ["produto_id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "v_fichas_desatualizadas"
+            referencedColumns: ["produto_id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "v_margem_produto"
+            referencedColumns: ["produto_id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "v_pendencias_custo"
+            referencedColumns: ["produto_id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "v_plano_cardapio"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "estoque_perdas_produto_id_fkey"
+            columns: ["produto_id"]
+            isOneToOne: false
+            referencedRelation: "vw_cmv_produtos"
+            referencedColumns: ["produto_id"]
           },
         ]
       }
@@ -1254,6 +1795,136 @@ export type Database = {
           },
         ]
       }
+      foody_entregadores: {
+        Row: {
+          colaborador_id: string
+          created_at: string
+          entregador_id_foody: string | null
+          id: string
+          nome_foody: string
+          nome_norm: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          colaborador_id: string
+          created_at?: string
+          entregador_id_foody?: string | null
+          id?: string
+          nome_foody: string
+          nome_norm?: never
+        }
+        Update: {
+          colaborador_id?: string
+          created_at?: string
+          entregador_id_foody?: string | null
+          id?: string
+          nome_foody?: string
+          nome_norm?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "foody_entregadores_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      foody_eventos: {
+        Row: {
+          bairro: string | null
+          canal: string | null
+          chave: string
+          cidade: string | null
+          colaborador_id: string | null
+          distancia_km: number | null
+          entrega_externa: string | null
+          entrega_id: string | null
+          entregador_id_foody: string | null
+          entregador_nome: string | null
+          evento_em: string | null
+          id: string
+          numero_pedido: string | null
+          payload: NonNullable<Json>
+          pedido_display: string | null
+          pedido_externo: string | null
+          processado_em: string | null
+          recebido_em: string
+          resultado: string | null
+          status: string
+          taxa_entrega: number | null
+          tipo_evento: string | null
+          valor_logistica: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          bairro?: string | null
+          canal?: string | null
+          chave: string
+          cidade?: string | null
+          colaborador_id?: string | null
+          distancia_km?: number | null
+          entrega_externa?: string | null
+          entrega_id?: string | null
+          entregador_id_foody?: string | null
+          entregador_nome?: string | null
+          evento_em?: string | null
+          id?: string
+          numero_pedido?: string | null
+          payload?: NonNullable<Json>
+          pedido_display?: string | null
+          pedido_externo?: string | null
+          processado_em?: string | null
+          recebido_em?: string
+          resultado?: string | null
+          status?: string
+          taxa_entrega?: number | null
+          tipo_evento?: string | null
+          valor_logistica?: number | null
+        }
+        Update: {
+          bairro?: string | null
+          canal?: string | null
+          chave?: string
+          cidade?: string | null
+          colaborador_id?: string | null
+          distancia_km?: number | null
+          entrega_externa?: string | null
+          entrega_id?: string | null
+          entregador_id_foody?: string | null
+          entregador_nome?: string | null
+          evento_em?: string | null
+          id?: string
+          numero_pedido?: string | null
+          payload?: NonNullable<Json>
+          pedido_display?: string | null
+          pedido_externo?: string | null
+          processado_em?: string | null
+          recebido_em?: string
+          resultado?: string | null
+          status?: string
+          taxa_entrega?: number | null
+          tipo_evento?: string | null
+          valor_logistica?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "foody_eventos_colaborador_id_fkey"
+            columns: ["colaborador_id"]
+            isOneToOne: false
+            referencedRelation: "colaboradores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "foody_eventos_entrega_id_fkey"
+            columns: ["entrega_id"]
+            isOneToOne: false
+            referencedRelation: "entregas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fornecedores: {
         Row: {
           ativo: boolean | null
@@ -1370,8 +2041,10 @@ export type Database = {
       insumo_codigos: {
         Row: {
           codigo: string
+          created_by: string | null
           criado_em: string
           descricao_embalagem: string | null
+          fator: number
           id: string
           insumo_id: string
           origem: string
@@ -1380,8 +2053,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           codigo: string
+          created_by?: string | null
           criado_em?: string
           descricao_embalagem?: string | null
+          fator?: number
           id?: string
           insumo_id: string
           origem?: string
@@ -1389,8 +2064,10 @@ export type Database = {
         }
         Update: {
           codigo?: string
+          created_by?: string | null
           criado_em?: string
           descricao_embalagem?: string | null
+          fator?: number
           id?: string
           insumo_id?: string
           origem?: string
@@ -1511,6 +2188,7 @@ export type Database = {
         Row: {
           contado_em: string | null
           contado_por: string | null
+          contado_por_usuario: string | null
           custo_unitario: number
           diferenca: number | null
           estoque_teorico: number
@@ -1522,11 +2200,13 @@ export type Database = {
           qtd_contada: number | null
           recontagem: number | null
           sessao_id: string
+          teorico_em: string | null
         }
         ComputedFields: never
         Insert: {
           contado_em?: string | null
           contado_por?: string | null
+          contado_por_usuario?: string | null
           custo_unitario?: number
           diferenca?: never
           estoque_teorico: number
@@ -1538,10 +2218,12 @@ export type Database = {
           qtd_contada?: number | null
           recontagem?: number | null
           sessao_id: string
+          teorico_em?: string | null
         }
         Update: {
           contado_em?: string | null
           contado_por?: string | null
+          contado_por_usuario?: string | null
           custo_unitario?: number
           diferenca?: never
           estoque_teorico?: number
@@ -1553,6 +2235,7 @@ export type Database = {
           qtd_contada?: number | null
           recontagem?: number | null
           sessao_id?: string
+          teorico_em?: string | null
         }
         Relationships: [
           {
@@ -1610,9 +2293,11 @@ export type Database = {
         Row: {
           aberta_em: string
           aberta_por: string
+          aberta_por_usuario: string | null
           acuracia_pct: number | null
           confirmada_em: string | null
           confirmada_por: string | null
+          confirmada_por_usuario: string | null
           descricao: string | null
           filtro: string | null
           id: string
@@ -1628,9 +2313,11 @@ export type Database = {
         Insert: {
           aberta_em?: string
           aberta_por?: string
+          aberta_por_usuario?: string | null
           acuracia_pct?: number | null
           confirmada_em?: string | null
           confirmada_por?: string | null
+          confirmada_por_usuario?: string | null
           descricao?: string | null
           filtro?: string | null
           id?: string
@@ -1645,9 +2332,11 @@ export type Database = {
         Update: {
           aberta_em?: string
           aberta_por?: string
+          aberta_por_usuario?: string | null
           acuracia_pct?: number | null
           confirmada_em?: string | null
           confirmada_por?: string | null
+          confirmada_por_usuario?: string | null
           descricao?: string | null
           filtro?: string | null
           id?: string
@@ -1949,6 +2638,89 @@ export type Database = {
           },
         ]
       }
+      itens_pedido_compra: {
+        Row: {
+          descricao: string
+          id: string
+          insumo_id: string | null
+          ordem: number
+          pedido_id: string
+          preco_estimado: number | null
+          quantidade: number
+          quantidade_recebida: number | null
+          quantidade_uso: number | null
+          unidade: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          descricao: string
+          id?: string
+          insumo_id?: string | null
+          ordem?: number
+          pedido_id: string
+          preco_estimado?: number | null
+          quantidade: number
+          quantidade_recebida?: number | null
+          quantidade_uso?: number | null
+          unidade?: string | null
+        }
+        Update: {
+          descricao?: string
+          id?: string
+          insumo_id?: string | null
+          ordem?: number
+          pedido_id?: string
+          preco_estimado?: number | null
+          quantidade?: number
+          quantidade_recebida?: number | null
+          quantidade_uso?: number | null
+          unidade?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "itens_pedido_compra_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "insumos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itens_pedido_compra_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_estoque_alerta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itens_pedido_compra_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_insumos_sem_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itens_pedido_compra_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_insumos_sem_ean"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itens_pedido_compra_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_alertas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "itens_pedido_compra_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pedidos_compra"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lancamentos: {
         Row: {
           categoria_id: string | null
@@ -2022,6 +2794,133 @@ export type Database = {
           },
         ]
       }
+      leituras_temperatura: {
+        Row: {
+          acao_corretiva: string | null
+          data: string
+          equipamento_id: string
+          faixa_max: number | null
+          faixa_min: number | null
+          feito_por: string
+          feito_por_usuario: string | null
+          fora_faixa: boolean
+          id: string
+          registrado_em: string
+          turno: string
+          valor: number
+        }
+        ComputedFields: never
+        Insert: {
+          acao_corretiva?: string | null
+          data: string
+          equipamento_id: string
+          faixa_max?: number | null
+          faixa_min?: number | null
+          feito_por: string
+          feito_por_usuario?: string | null
+          fora_faixa?: boolean
+          id?: string
+          registrado_em?: string
+          turno: string
+          valor: number
+        }
+        Update: {
+          acao_corretiva?: string | null
+          data?: string
+          equipamento_id?: string
+          faixa_max?: number | null
+          faixa_min?: number | null
+          feito_por?: string
+          feito_por_usuario?: string | null
+          fora_faixa?: boolean
+          id?: string
+          registrado_em?: string
+          turno?: string
+          valor?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leituras_temperatura_equipamento_id_fkey"
+            columns: ["equipamento_id"]
+            isOneToOne: false
+            referencedRelation: "equipamentos_frio"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      limpeza_registros: {
+        Row: {
+          data: string
+          feito_em: string
+          feito_por: string
+          feito_por_usuario: string | null
+          id: string
+          observacao: string | null
+          tarefa_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          data: string
+          feito_em?: string
+          feito_por: string
+          feito_por_usuario?: string | null
+          id?: string
+          observacao?: string | null
+          tarefa_id: string
+        }
+        Update: {
+          data?: string
+          feito_em?: string
+          feito_por?: string
+          feito_por_usuario?: string | null
+          id?: string
+          observacao?: string | null
+          tarefa_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "limpeza_registros_tarefa_id_fkey"
+            columns: ["tarefa_id"]
+            isOneToOne: false
+            referencedRelation: "limpeza_tarefas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      limpeza_tarefas: {
+        Row: {
+          area: string
+          ativo: boolean
+          created_at: string
+          frequencia: string
+          id: string
+          instrucao: string | null
+          nome: string
+          ordem: number
+        }
+        ComputedFields: never
+        Insert: {
+          area: string
+          ativo?: boolean
+          created_at?: string
+          frequencia: string
+          id?: string
+          instrucao?: string | null
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          area?: string
+          ativo?: boolean
+          created_at?: string
+          frequencia?: string
+          id?: string
+          instrucao?: string | null
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
       listas_compras: {
         Row: {
           competencia: string | null
@@ -2052,6 +2951,88 @@ export type Database = {
           status?: string | null
         }
         Relationships: []
+      }
+      manutencoes: {
+        Row: {
+          ativo: boolean
+          aviso_dias: number
+          created_at: string
+          equipamento: string | null
+          fornecedor: string | null
+          id: string
+          nome: string
+          observacao: string | null
+          periodicidade_meses: number | null
+          primeira_data: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          aviso_dias?: number
+          created_at?: string
+          equipamento?: string | null
+          fornecedor?: string | null
+          id?: string
+          nome: string
+          observacao?: string | null
+          periodicidade_meses?: number | null
+          primeira_data?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          aviso_dias?: number
+          created_at?: string
+          equipamento?: string | null
+          fornecedor?: string | null
+          id?: string
+          nome?: string
+          observacao?: string | null
+          periodicidade_meses?: number | null
+          primeira_data?: string | null
+        }
+        Relationships: []
+      }
+      manutencoes_registros: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          custo: number | null
+          data: string
+          fornecedor: string | null
+          id: string
+          manutencao_id: string
+          observacao: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          custo?: number | null
+          data: string
+          fornecedor?: string | null
+          id?: string
+          manutencao_id: string
+          observacao?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          custo?: number | null
+          data?: string
+          fornecedor?: string | null
+          id?: string
+          manutencao_id?: string
+          observacao?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manutencoes_registros_manutencao_id_fkey"
+            columns: ["manutencao_id"]
+            isOneToOne: false
+            referencedRelation: "manutencoes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       metas_diarias: {
         Row: {
@@ -2519,6 +3500,110 @@ export type Database = {
           },
         ]
       }
+      operacao_checklist_itens: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          ordem: number
+          texto: string
+          turno: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          ordem?: number
+          texto: string
+          turno: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          ordem?: number
+          texto?: string
+          turno?: string
+        }
+        Relationships: []
+      }
+      operacao_checklist_registros: {
+        Row: {
+          data: string
+          feito_em: string
+          feito_por: string | null
+          feito_por_usuario: string | null
+          id: string
+          item_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          data: string
+          feito_em?: string
+          feito_por?: string | null
+          feito_por_usuario?: string | null
+          id?: string
+          item_id: string
+        }
+        Update: {
+          data?: string
+          feito_em?: string
+          feito_por?: string | null
+          feito_por_usuario?: string | null
+          id?: string
+          item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operacao_checklist_registros_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "operacao_checklist_itens"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      operacao_etiqueta_presets: {
+        Row: {
+          ativo: boolean
+          conservacao: string
+          created_at: string
+          id: string
+          nome: string
+          observacao: string | null
+          ordem: number
+          temperatura: string | null
+          updated_at: string
+          validade_horas: number
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          conservacao?: string
+          created_at?: string
+          id?: string
+          nome: string
+          observacao?: string | null
+          ordem?: number
+          temperatura?: string | null
+          updated_at?: string
+          validade_horas: number
+        }
+        Update: {
+          ativo?: boolean
+          conservacao?: string
+          created_at?: string
+          id?: string
+          nome?: string
+          observacao?: string | null
+          ordem?: number
+          temperatura?: string | null
+          updated_at?: string
+          validade_horas?: number
+        }
+        Relationships: []
+      }
       order_costs: {
         Row: {
           aplica_em: string
@@ -2724,6 +3809,81 @@ export type Database = {
             columns: ["cliente_id"]
             isOneToOne: false
             referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pedidos_compra: {
+        Row: {
+          created_at: string
+          criado_por: string | null
+          data_pedido: string
+          enviado_em: string | null
+          fornecedor_id: string | null
+          id: string
+          nf_entrada_id: string | null
+          observacoes: string | null
+          previsao_entrega: string | null
+          status: string
+          texto_enviado: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          criado_por?: string | null
+          data_pedido?: string
+          enviado_em?: string | null
+          fornecedor_id?: string | null
+          id?: string
+          nf_entrada_id?: string | null
+          observacoes?: string | null
+          previsao_entrega?: string | null
+          status?: string
+          texto_enviado?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string | null
+          data_pedido?: string
+          enviado_em?: string | null
+          fornecedor_id?: string | null
+          id?: string
+          nf_entrada_id?: string | null
+          observacoes?: string | null
+          previsao_entrega?: string | null
+          status?: string
+          texto_enviado?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pedidos_compra_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pedidos_compra_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "nf_entrada"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pedidos_compra_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "v_nf_entrada_atual"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pedidos_compra_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "v_nf_pendentes"
             referencedColumns: ["id"]
           },
         ]
@@ -2946,6 +4106,178 @@ export type Database = {
             columns: ["categoria_id"]
             isOneToOne: false
             referencedRelation: "categorias_produto"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recebimentos_compra: {
+        Row: {
+          id: string
+          nf_entrada_id: string | null
+          observacoes: string | null
+          pedido_id: string | null
+          recebido_em: string
+          recebido_por: string
+          recebido_por_usuario: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          nf_entrada_id?: string | null
+          observacoes?: string | null
+          pedido_id?: string | null
+          recebido_em?: string
+          recebido_por: string
+          recebido_por_usuario?: string | null
+          status: string
+        }
+        Update: {
+          id?: string
+          nf_entrada_id?: string | null
+          observacoes?: string | null
+          pedido_id?: string | null
+          recebido_em?: string
+          recebido_por?: string
+          recebido_por_usuario?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recebimentos_compra_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "nf_entrada"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "v_nf_entrada_atual"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_nf_entrada_id_fkey"
+            columns: ["nf_entrada_id"]
+            isOneToOne: false
+            referencedRelation: "v_nf_pendentes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pedidos_compra"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recebimentos_compra_itens: {
+        Row: {
+          conservacao: string
+          descricao: string
+          divergencia: string | null
+          embalagem_ok: boolean
+          id: string
+          insumo_id: string | null
+          item_pedido_id: string | null
+          nf_item_id: string | null
+          quantidade_esperada: number | null
+          quantidade_recebida: number | null
+          recebimento_id: string
+          temperatura: number | null
+          unidade: string | null
+          validade: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          conservacao?: string
+          descricao: string
+          divergencia?: string | null
+          embalagem_ok?: boolean
+          id?: string
+          insumo_id?: string | null
+          item_pedido_id?: string | null
+          nf_item_id?: string | null
+          quantidade_esperada?: number | null
+          quantidade_recebida?: number | null
+          recebimento_id: string
+          temperatura?: number | null
+          unidade?: string | null
+          validade?: string | null
+        }
+        Update: {
+          conservacao?: string
+          descricao?: string
+          divergencia?: string | null
+          embalagem_ok?: boolean
+          id?: string
+          insumo_id?: string | null
+          item_pedido_id?: string | null
+          nf_item_id?: string | null
+          quantidade_esperada?: number | null
+          quantidade_recebida?: number | null
+          recebimento_id?: string
+          temperatura?: number | null
+          unidade?: string | null
+          validade?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recebimentos_compra_itens_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "insumos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_itens_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_estoque_alerta"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_itens_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_insumos_sem_custo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_itens_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "v_insumos_sem_ean"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_itens_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_alertas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_itens_item_pedido_id_fkey"
+            columns: ["item_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "itens_pedido_compra"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_itens_nf_item_id_fkey"
+            columns: ["nf_item_id"]
+            isOneToOne: false
+            referencedRelation: "nf_entrada_item"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recebimentos_compra_itens_recebimento_id_fkey"
+            columns: ["recebimento_id"]
+            isOneToOne: false
+            referencedRelation: "recebimentos_compra"
             referencedColumns: ["id"]
           },
         ]
@@ -3271,6 +4603,79 @@ export type Database = {
           sentido?: string
         }
         Relationships: []
+      }
+      suporte_conversas: {
+        Row: {
+          created_at: string
+          id: string
+          titulo: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          titulo?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          titulo?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      suporte_mensagens: {
+        Row: {
+          conteudo: string
+          conversa_id: string
+          created_at: string
+          ferramentas: string[]
+          id: string
+          modelo: string | null
+          papel: string
+          tokens_entrada: number | null
+          tokens_saida: number | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          conteudo: string
+          conversa_id: string
+          created_at?: string
+          ferramentas?: string[]
+          id?: string
+          modelo?: string | null
+          papel: string
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+          user_id: string
+        }
+        Update: {
+          conteudo?: string
+          conversa_id?: string
+          created_at?: string
+          ferramentas?: string[]
+          id?: string
+          modelo?: string | null
+          papel?: string
+          tokens_entrada?: number | null
+          tokens_saida?: number | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suporte_mensagens_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "suporte_conversas"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -4489,6 +5894,18 @@ export type Database = {
           nome: string
         }[]
       }
+      fn_auditar: {
+        Args: {
+          p_acao: string
+          p_alvo?: string
+          p_alvo_id?: string
+          p_ator?: string
+          p_detalhe?: Json
+          p_ip?: string
+          p_origem?: string
+        }
+        Returns: undefined
+      }
       fn_baixar_contas_pelo_extrato: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -4520,6 +5937,18 @@ export type Database = {
           valor_divergencia: number
         }[]
       }
+      fn_contagem_finalizar: {
+        Args: {
+          p_observacao?: string
+          p_responsavel?: string
+          p_sessao: string
+        }
+        Returns: Json
+      }
+      fn_contagem_registrar: {
+        Args: { p_itens: Json; p_responsavel?: string; p_sessao: string }
+        Returns: number
+      }
       fn_contar_item: {
         Args: {
           p_insumo: string
@@ -4529,6 +5958,34 @@ export type Database = {
         }
         Returns: number
       }
+      fn_entregadores: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          nome: string
+        }[]
+      }
+      fn_entregas_pedidos_do_dia: {
+        Args: { p_data: string }
+        Returns: {
+          bairro: string
+          canal: string
+          criado_em: string
+          distancia_km: number
+          numero_pedido: string
+          taxa_entrega: number
+        }[]
+      }
+      fn_estornar_perda: {
+        Args: { p_motivo: string; p_perda: string }
+        Returns: number
+      }
+      fn_foody_aplicar: {
+        Args: { p_colaborador?: string; p_evento: string }
+        Returns: string
+      }
+      fn_foody_norm: { Args: { p: string }; Returns: string }
+      fn_foody_token_hash: { Args: Record<PropertyKey, never>; Returns: string }
       fn_gerar_codigos_barras: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -4538,16 +5995,68 @@ export type Database = {
         }[]
       }
       fn_gerar_contas_fixas: { Args: { p_mes?: string }; Returns: number }
+      fn_historico_usuarios: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ator: string
+          email: string
+          nome: string
+        }[]
+      }
       fn_importar_evento_anotaai: { Args: { p_evento: string }; Returns: Json }
+      fn_limite_consumir: {
+        Args: { p_chave: string; p_janela_seg: number; p_max: number }
+        Returns: boolean
+      }
+      fn_limite_livre: {
+        Args: { p_chave: string; p_janela_seg: number; p_max: number }
+        Returns: boolean
+      }
+      fn_limite_registrar: { Args: { p_chave: string }; Returns: undefined }
       fn_marcar_atrasadas: { Args: Record<PropertyKey, never>; Returns: number }
       fn_norm_extrato: { Args: { t: string }; Returns: string }
       fn_norm_produto: { Args: { t: string }; Returns: string }
+      fn_papel_usuario: { Args: { p_user: string }; Returns: string }
       fn_proximo_codigo_barras: {
         Args: Record<PropertyKey, never>
         Returns: string
       }
       fn_publicar_versao_ficha: {
         Args: { p_motivo?: string; p_produto: string }
+        Returns: string
+      }
+      fn_registrar_boleto_dda: {
+        Args: {
+          p_beneficiario: string
+          p_categoria?: string
+          p_descricao?: string
+          p_ref: string
+          p_substitui?: string
+          p_valor: number
+          p_vencimento: string
+        }
+        Returns: string
+      }
+      fn_registrar_perda: {
+        Args: {
+          p_item: string
+          p_motivo: string
+          p_observacao?: string
+          p_quantidade: number
+          p_responsavel?: string
+          p_tipo: string
+        }
+        Returns: Json
+      }
+      fn_registrar_recebimento: {
+        Args: {
+          p_itens: Json
+          p_nf: string
+          p_observacoes: string
+          p_pedido: string
+          p_recebido_por: string
+          p_status: string
+        }
         Returns: string
       }
       fn_simulador_base: { Args: Record<PropertyKey, never>; Returns: Json }

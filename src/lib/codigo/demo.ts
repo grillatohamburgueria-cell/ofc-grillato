@@ -22,9 +22,29 @@ export const CODIGOS_DEMO: CodigoInsumo[] = [
 
 /** Códigos ligados durante a demonstração (somem ao fechar a aba). */
 const KEY = 'gos-demo-codigos'
+/** Lista completa depois que o gestor corrige ou apaga um código na demonstração. */
+const KEY_LISTA = 'gos-demo-codigos-lista'
+
+function lerLista(k: string): CodigoInsumo[] | null {
+  try { const v = sessionStorage.getItem(k); return v ? (JSON.parse(v) as CodigoInsumo[]) : null } catch { return null }
+}
+function gravarLista(k: string, l: CodigoInsumo[]) {
+  try { sessionStorage.setItem(k, JSON.stringify(l)) } catch { /* sem sessionStorage: fica só na memória da tela */ }
+}
+
 export function lerCodigosDemoSalvos(): CodigoInsumo[] {
-  try { return JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as CodigoInsumo[] } catch { return [] }
+  return lerLista(KEY) ?? []
 }
 export function salvarCodigoDemo(c: CodigoInsumo) {
-  try { sessionStorage.setItem(KEY, JSON.stringify([...lerCodigosDemoSalvos(), c])) } catch { /* sem sessionStorage: fica só na memória da tela */ }
+  const lista = lerLista(KEY_LISTA)
+  if (lista) gravarLista(KEY_LISTA, [...lista, c])
+  else gravarLista(KEY, [...lerCodigosDemoSalvos(), c])
+}
+/** Todos os códigos da demonstração, já com as correções feitas nesta aba. */
+export function codigosDemo(): CodigoInsumo[] {
+  return lerLista(KEY_LISTA) ?? [...CODIGOS_DEMO, ...lerCodigosDemoSalvos()]
+}
+/** Troca a lista inteira (correção ou exclusão na demonstração). */
+export function gravarCodigosDemo(l: CodigoInsumo[]) {
+  gravarLista(KEY_LISTA, l)
 }

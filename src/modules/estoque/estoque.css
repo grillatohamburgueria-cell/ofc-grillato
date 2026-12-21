@@ -51,6 +51,7 @@
 .est-hist-linha { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); cursor: pointer; }
 .est-hist-dir { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .est-detalhe { padding: 6px 4px 12px; }
+.est-acoes { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
 
 /* Tabelas viram cartões no celular */
 @media (max-width: 640px) {
@@ -61,4 +62,6 @@
   .est-tabela td[data-r]:not(:first-child)::before { content: attr(data-r); display: block; font-size: 11px; color: var(--mute); }
   .est-contar li { grid-template-columns: 1fr; }
   .est-hist-dir { align-items: flex-start; }
+  .est-tabela td.est-acoes-td { grid-column: 1 / -1; padding-top: 6px; }
+  .est-acoes { justify-content: flex-start; }
 }

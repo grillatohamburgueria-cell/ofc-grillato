@@ -1,12 +1,10 @@
 // Integração com o Foody Delivery: leitura dos avisos recebidos e vínculo dos entregadores.
 // Só o gestor usa (foody_eventos e foody_entregadores são bloqueados para a cozinha).
 // Sem a migração 20261221110000 aplicada, a tela avisa e não grava nada.
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isDemo } from '../../lib/demo'
 import { supabase } from '../../lib/supabase'
 import { faltaMigracao, type Motoboy } from './api'
 
-const db = supabase as unknown as SupabaseClient
 
 export const MIGRACAO_FOODY = '20261221110000_foody_delivery.sql'
 /** Endereço que o dono cola no Foody (Menu → Minha conta → APIs e Hooks → Criar gatilho). */
@@ -108,12 +106,12 @@ export async function carregarPainel(): Promise<PainelFoody> {
     }
   }
   const [ev, hoje, sem, vin, col] = await Promise.all([
-    db.from('foody_eventos').select('id, recebido_em, evento_em, tipo_evento, status, pedido_display, pedido_externo, numero_pedido, entregador_nome, entregador_id_foody, resultado, distancia_km, bairro, payload')
+    supabase.from('foody_eventos').select('id, recebido_em, evento_em, tipo_evento, status, pedido_display, pedido_externo, numero_pedido, entregador_nome, entregador_id_foody, resultado, distancia_km, bairro, payload')
       .order('recebido_em', { ascending: false }).limit(50),
-    db.from('foody_eventos').select('id', { count: 'exact', head: true }).gte('recebido_em', inicioDoDia()),
-    db.from('foody_eventos').select('entregador_nome, entregador_id_foody, recebido_em').eq('resultado', 'entregador_sem_vinculo')
+    supabase.from('foody_eventos').select('id', { count: 'exact', head: true }).gte('recebido_em', inicioDoDia()),
+    supabase.from('foody_eventos').select('entregador_nome, entregador_id_foody, recebido_em').eq('resultado', 'entregador_sem_vinculo')
       .order('recebido_em', { ascending: false }).limit(1000),
-    db.from('foody_entregadores').select('id, nome_foody, colaborador_id').order('nome_foody'),
+    supabase.from('foody_entregadores').select('id, nome_foody, colaborador_id').order('nome_foody'),
     supabase.from('colaboradores').select('id, nome, chave_pix, ativo, vinculo, funcao').order('nome'),
   ])
   if (faltaMigracao(ev.error) || faltaMigracao(vin.error)) {
@@ -164,12 +162,12 @@ export async function vincular(nomeFoody: string, idFoody: string | null, colabo
     demoVinculos = [...demoVinculos.filter((v) => normNome(v.nomeFoody) !== normNome(nome)), { id: `demo-v-${Date.now()}`, nomeFoody: nome, colaboradorId }]
     return
   }
-  const r = await db.from('foody_entregadores').upsert({ nome_foody: nome, entregador_id_foody: idFoody, colaborador_id: colaboradorId }, { onConflict: 'nome_norm' }).select('id')
+  const r = await supabase.from('foody_entregadores').upsert({ nome_foody: nome, entregador_id_foody: idFoody, colaborador_id: colaboradorId }, { onConflict: 'nome_norm' }).select('id')
   if (r.error) throw new Error(r.error.message)
 }
 
 export async function desvincular(id: string): Promise<void> {
   if (isDemo()) { demoVinculos = demoVinculos.filter((v) => v.id !== id); return }
-  const r = await db.from('foody_entregadores').delete().eq('id', id).select('id')
+  const r = await supabase.from('foody_entregadores').delete().eq('id', id).select('id')
   if (r.error) throw new Error(r.error.message)
 }

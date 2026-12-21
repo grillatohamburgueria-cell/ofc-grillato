@@ -3,7 +3,9 @@
 import type { Compromisso, Movimento, Repasse, ResumoCanal } from '../../domain/contratos'
 import { CENARIO } from '../../domain/cenario-demo'
 import { addDays } from '../../lib/format'
-import type { DreMes, EntradaDiagnostico, ProdutoMargem, Recebivel } from './tipos'
+import { periodoAnalise } from './motor'
+import { calcularSaldoInicial } from './saldoInicial'
+import type { DreMes, EntradaDiagnostico, ProdutoMargem, Recebivel, SaldoInicialCalculado } from './tipos'
 
 const r2 = (v: number) => Math.round(v * 100) / 100
 const FONTE = ['dados de exemplo']
@@ -156,8 +158,20 @@ export function entradaDemo(hoje: string): EntradaDiagnostico {
     saude: { confiancaDrePct: 72, insumosSemCusto: 4, insumosEstoqueNegativo: 3, movimentacoesCustoZero: 0, notasNaoLancadas: 2, itensNfSemDepara: 0, produtosPendentes: 2 },
     premissas: { cmv_pct: CENARIO.cmvPct, meta_cmv: 0.32, meta_mc_ifood: 0.3, meta_mc_direto: 0.55, taxa_ifood: CENARIO.taxaIfood, taxa_direto: CENARIO.taxaDireto },
     ultimoPedido: { data: hoje, fontes: FONTE },
-    saldoInicialPeriodo: 4700,
+    saldoInicialPeriodo: saldoInicialDemo(hoje)?.valor ?? null,
+    saldoInicialCalculado: saldoInicialDemo(hoje),
     status: ids.map((id) => ({ id, ok: true, fontes: FONTE })),
     lacunas: [],
   }
+}
+
+/** Exemplo do saldo inicial calculado (saldo de hoje − extrato). A conta "Caixa da loja" não tem extrato: mostra o aviso. */
+function saldoInicialDemo(hoje: string): SaldoInicialCalculado | null {
+  const { inicio } = periodoAnalise(hoje)
+  return calcularSaldoInicial({
+    inicio, hoje,
+    contas: CENARIO.contas.map((c) => ({ id: c.id, nome: c.nome, tipo: 'conta_corrente', pessoal: false, ativo: true, saldoAtual: c.saldo, saldoEm: hoje })),
+    extrato: [{ contaId: 'demo-c1', data: addDays(hoje, -10), valor: -(4700 - CENARIO.contas[0].saldo) }],
+    primeiroExtrato: { 'demo-c1': addDays(hoje, -90) },
+  })
 }

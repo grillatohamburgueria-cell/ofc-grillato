@@ -8,7 +8,8 @@ import { addDays, today, ymd } from '../../lib/format'
 import type { Lacuna } from '../../domain/contratos'
 import { entradaDemo } from './demo'
 import { periodoAnalise } from './motor'
-import type { DreMes, EntradaDiagnostico, FonteId, ProdutoMargem, SaudeDados, StatusFonte } from './tipos'
+import { calcularSaldoInicial, contaDaEmpresa, type ContaParaSaldo, type LinhaExtratoSaldo } from './saldoInicial'
+import type { DreMes, EntradaDiagnostico, FonteId, ProdutoMargem, SaldoInicialCalculado, SaudeDados, StatusFonte } from './tipos'
 
 const DIAS_HISTORICO = 120
 const HORIZONTE_MAX = 30
@@ -31,6 +32,36 @@ function q<T>(res: { data: T | null; error: { message: string } | null }): T {
   return res.data
 }
 
+/**
+ * Saldo no início do período = saldo de hoje das contas da empresa − extrato dessas contas desde o início.
+ * Falhou alguma consulta: devolve null (a tela continua dizendo que falta o saldo inicial).
+ */
+async function saldoInicialPeloExtrato(inicio: string, hoje: string): Promise<SaldoInicialCalculado | null> {
+  try {
+    const contasRows = q(await supabase.from('contas_bancarias').select('id, nome, tipo, pessoal, ativo, saldo_atual, saldo_atualizado_em'))
+    const contas: ContaParaSaldo[] = contasRows.map((c) => ({
+      id: c.id, nome: c.nome, tipo: c.tipo, pessoal: !!c.pessoal, ativo: c.ativo !== false,
+      saldoAtual: c.saldo_atual == null ? null : Number(c.saldo_atual),
+      saldoEm: c.saldo_atualizado_em ? ymd(new Date(c.saldo_atualizado_em)) : null,
+    }))
+    const ids = contas.filter((c) => contaDaEmpresa(c) && c.saldoAtual != null).map((c) => c.id)
+    if (!ids.length) return null
+    const extrato: LinhaExtratoSaldo[] = []
+    for (let de = 0; ; de += 1000) {
+      const rows = q(await supabase.from('extrato_bancario').select('conta_bancaria_id, data, valor').in('conta_bancaria_id', ids).gte('data', inicio).order('data').order('id').range(de, de + 999))
+      for (const r of rows) if (r.conta_bancaria_id) extrato.push({ contaId: r.conta_bancaria_id, data: r.data, valor: Number(r.valor) })
+      if (rows.length < 1000) break
+    }
+    const primeiros = await Promise.all(ids.map(async (id) => {
+      const r = q(await supabase.from('extrato_bancario').select('data').eq('conta_bancaria_id', id).order('data').limit(1))
+      return [id, r[0]?.data ?? null] as const
+    }))
+    return calcularSaldoInicial({ inicio, hoje, contas, extrato, primeiroExtrato: Object.fromEntries(primeiros) })
+  } catch {
+    return null
+  }
+}
+
 export async function carregarEntrada(hoje = today()): Promise<EntradaDiagnostico> {
   if (isDemo()) return entradaDemo(hoje)
   const status: StatusFonte[] = []
@@ -40,6 +71,8 @@ export async function carregarEntrada(hoje = today()): Promise<EntradaDiagnostic
 
   const ultimoPedido = supabase.from('pedidos').select('created_at').order('created_at', { ascending: false }).limit(1)
     .then((r) => (r.error ? null : { data: r.data?.[0]?.created_at ? ymd(new Date(r.data[0].created_at)) : null, fontes: ['pedidos'] }), () => null)
+
+  const saldoInicial = saldoInicialPeloExtrato(p30.inicio, hoje)
 
   const [resumo, movimentos, canais, repasses, recebiveis, dre, produtos, saude, premissas] = await Promise.all([
     tentar('resumo', status, lacunas, async () => {
@@ -94,10 +127,12 @@ export async function carregarEntrada(hoje = today()): Promise<EntradaDiagnostic
     }),
   ])
 
+  // Não há saldo registrado no início do período: é calculado a partir do saldo de hoje e do extrato (com avisos).
+  const calc = await saldoInicial
   return {
     hoje, demo: false, ultimoPedido: await ultimoPedido, resumo, movimentos, canais, repasses, recebiveis, dre, produtos, saude, premissas,
-    // Não há registro independente do saldo no início do período nos contratos atuais.
-    saldoInicialPeriodo: null,
+    saldoInicialPeriodo: calc?.valor ?? null,
+    saldoInicialCalculado: calc,
     status, lacunas,
   }
 }

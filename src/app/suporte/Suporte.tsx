@@ -1,7 +1,6 @@
 // Botão flutuante "Suporte" + painel de chat com a IA (edge function suporte-chat).
 // O navegador fala só com o Supabase (a função); nunca diretamente com a IA (Google Gemini ou Anthropic).
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
 import { SUPABASE_URL_PADRAO } from '../../lib/seguranca.config'
@@ -9,8 +8,6 @@ import { conversaDemo, formatarResposta, lerEventosSSE, mensagemDeErro, RESPOSTA
 import './suporte.css'
 
 const URL_FUNCAO = `${import.meta.env.VITE_SUPABASE_URL ?? SUPABASE_URL_PADRAO}/functions/v1/suporte-chat`
-// As tabelas do chat ainda não estão no database.types.ts gerado.
-const db = supabase as unknown as SupabaseClient
 
 let seq = 0
 const novoId = () => `m${Date.now()}-${++seq}`
@@ -47,9 +44,9 @@ export default function Suporte() {
     if (demo) { setMsgs(conversaDemo()); return }
     if (!session) return
     void (async () => {
-      const { data: conv } = await db.from('suporte_conversas').select('id').order('updated_at', { ascending: false }).limit(1).maybeSingle()
+      const { data: conv } = await supabase.from('suporte_conversas').select('id').order('updated_at', { ascending: false }).limit(1).maybeSingle()
       if (!conv?.id) return
-      const { data } = await db.from('suporte_mensagens').select('id, papel, conteudo, ferramentas').eq('conversa_id', conv.id).order('created_at').limit(60)
+      const { data } = await supabase.from('suporte_mensagens').select('id, papel, conteudo, ferramentas').eq('conversa_id', conv.id).order('created_at').limit(60)
       if (!data) return
       setConversaId(conv.id as string)
       setMsgs((atual) => (atual.length ? atual : data.map((m) => ({ id: m.id as string, papel: m.papel as Msg['papel'], texto: m.conteudo as string, ferramentas: (m.ferramentas as string[]) ?? [] }))))

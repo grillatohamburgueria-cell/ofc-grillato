@@ -9,7 +9,8 @@ import { supabase } from '../../lib/supabase'
 import { demoInicial } from './demo'
 import type { Frequencia, Modo, TipoDocumento, TipoEquipamento, Turno } from './regras'
 
-// As tabelas novas ainda não estão em database.types.ts (gerado): cliente sem tipos só para elas.
+// listar/salvar/excluir recebem o nome da tabela como parâmetro: o cliente tipado não confere colunas de uma
+// tabela "variável". O formato de cada linha está em `Tabelas` (abaixo).
 const db = supabase as unknown as SupabaseClient
 
 export type Origem = 'demo' | 'banco' | 'local'

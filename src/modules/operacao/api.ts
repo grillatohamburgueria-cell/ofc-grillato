@@ -2,7 +2,6 @@
 // - Modo demonstração: tudo fica nesta aba (sessionStorage), nada vai para o banco.
 // - Banco sem as tabelas novas (migração ainda não aplicada): guarda só neste aparelho (localStorage)
 //   e a tela avisa. Depois da migração, passa a gravar no banco.
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isDemo } from '../../lib/demo'
 import { addDays, ymd } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
@@ -10,8 +9,6 @@ import { must } from '../../lib/useAsync'
 import { CHECKLIST_SUGERIDO, PRESETS_SUGERIDOS, vendasDemo } from './demo'
 import type { Conservacao, PresetEtiqueta, VendaItem } from './regras'
 
-// As tabelas novas ainda não estão em database.types.ts (gerado): cliente sem tipos só para elas.
-const db = supabase as unknown as SupabaseClient
 
 export type Origem = 'demo' | 'banco' | 'local'
 export type Turno = 'abertura' | 'fechamento'
@@ -55,7 +52,7 @@ const dePreset = (r: LinhaPreset): PresetEtiqueta => ({ id: r.id, nome: r.nome, 
 export async function listarPresets(): Promise<{ itens: PresetEtiqueta[]; origem: Origem }> {
   let origem = origemPara(T_PRESETS)
   if (origem === 'banco') {
-    const res = await db.from(T_PRESETS).select('id, nome, conservacao, validade_horas, temperatura, observacao, ordem').eq('ativo', true).order('ordem').order('nome')
+    const res = await supabase.from(T_PRESETS).select('id, nome, conservacao, validade_horas, temperatura, observacao, ordem').eq('ativo', true).order('ordem').order('nome')
     if (faltaTabela(res.error)) { tabelaFalta.add(T_PRESETS); origem = 'local' }
     else return { itens: must(res as { data: LinhaPreset[] | null; error: { message: string } | null }).map(dePreset), origem }
   }
@@ -69,8 +66,8 @@ export async function salvarPreset(p: Omit<PresetEtiqueta, 'id'> & { id?: string
   const origem = origemPara(T_PRESETS)
   if (origem === 'banco') {
     const dados = { nome: p.nome.trim(), conservacao: p.conservacao, validade_horas: p.validadeHoras, temperatura: p.temperatura?.trim() || null, observacao: p.observacao?.trim() || null, ordem: p.ordem }
-    if (p.id) must(await db.from(T_PRESETS).update({ ...dados, updated_at: new Date().toISOString() }).eq('id', p.id).select('id'))
-    else must(await db.from(T_PRESETS).insert(dados).select('id'))
+    if (p.id) must(await supabase.from(T_PRESETS).update({ ...dados, updated_at: new Date().toISOString() }).eq('id', p.id).select('id'))
+    else must(await supabase.from(T_PRESETS).insert(dados).select('id'))
     return
   }
   const demo = origem === 'demo'
@@ -81,7 +78,7 @@ export async function salvarPreset(p: Omit<PresetEtiqueta, 'id'> & { id?: string
 
 export async function excluirPreset(id: string): Promise<void> {
   const origem = origemPara(T_PRESETS)
-  if (origem === 'banco') { must(await db.from(T_PRESETS).update({ ativo: false, updated_at: new Date().toISOString() }).eq('id', id).select('id')); return }
+  if (origem === 'banco') { must(await supabase.from(T_PRESETS).update({ ativo: false, updated_at: new Date().toISOString() }).eq('id', id).select('id')); return }
   const demo = origem === 'demo'
   gravarLocal(chave('presets', demo), demo, (lerLocal<PresetEtiqueta>(chave('presets', demo), demo) ?? []).filter((x) => x.id !== id))
 }
@@ -90,7 +87,7 @@ export async function usarPresetsSugeridos(): Promise<void> {
   const origem = origemPara(T_PRESETS)
   const itens = presetsSugeridos()
   if (origem === 'banco') {
-    must(await db.from(T_PRESETS).insert(itens.map((p) => ({ nome: p.nome, conservacao: p.conservacao, validade_horas: p.validadeHoras, temperatura: p.temperatura, observacao: p.observacao, ordem: p.ordem }))).select('id'))
+    must(await supabase.from(T_PRESETS).insert(itens.map((p) => ({ nome: p.nome, conservacao: p.conservacao, validade_horas: p.validadeHoras, temperatura: p.temperatura, observacao: p.observacao, ordem: p.ordem }))).select('id'))
     return
   }
   const demo = origem === 'demo'
@@ -105,8 +102,8 @@ export async function listarChecklist(data: string): Promise<{ itens: ItemCheckl
   let origem = origemPara(T_ITENS)
   if (origem === 'banco') {
     const [it, rg] = await Promise.all([
-      db.from(T_ITENS).select('id, turno, texto, ordem').eq('ativo', true).order('ordem'),
-      db.from(T_REG).select('id, item_id, data, feito_por, feito_em').eq('data', data),
+      supabase.from(T_ITENS).select('id, turno, texto, ordem').eq('ativo', true).order('ordem'),
+      supabase.from(T_REG).select('id, item_id, data, feito_por, feito_em').eq('data', data),
     ])
     if (faltaTabela(it.error) || faltaTabela(rg.error)) { tabelaFalta.add(T_ITENS); origem = 'local' }
     else {
@@ -125,8 +122,8 @@ export async function listarChecklist(data: string): Promise<{ itens: ItemCheckl
 export async function salvarItemChecklist(i: Omit<ItemChecklist, 'id'> & { id?: string }): Promise<void> {
   const origem = origemPara(T_ITENS)
   if (origem === 'banco') {
-    if (i.id) must(await db.from(T_ITENS).update({ texto: i.texto.trim(), turno: i.turno, ordem: i.ordem }).eq('id', i.id).select('id'))
-    else must(await db.from(T_ITENS).insert({ texto: i.texto.trim(), turno: i.turno, ordem: i.ordem }).select('id'))
+    if (i.id) must(await supabase.from(T_ITENS).update({ texto: i.texto.trim(), turno: i.turno, ordem: i.ordem }).eq('id', i.id).select('id'))
+    else must(await supabase.from(T_ITENS).insert({ texto: i.texto.trim(), turno: i.turno, ordem: i.ordem }).select('id'))
     return
   }
   const demo = origem === 'demo'
@@ -138,7 +135,7 @@ export async function salvarItemChecklist(i: Omit<ItemChecklist, 'id'> & { id?: 
 export async function excluirItemChecklist(id: string): Promise<void> {
   const origem = origemPara(T_ITENS)
   // No banco o item só é desativado: os registros dos dias anteriores continuam.
-  if (origem === 'banco') { must(await db.from(T_ITENS).update({ ativo: false }).eq('id', id).select('id')); return }
+  if (origem === 'banco') { must(await supabase.from(T_ITENS).update({ ativo: false }).eq('id', id).select('id')); return }
   const demo = origem === 'demo'
   gravarLocal(chave('check-itens', demo), demo, (lerLocal<ItemChecklist>(chave('check-itens', demo), demo) ?? []).filter((x) => x.id !== id))
 }
@@ -146,7 +143,7 @@ export async function excluirItemChecklist(id: string): Promise<void> {
 export async function usarChecklistSugerido(): Promise<void> {
   const origem = origemPara(T_ITENS)
   const itens = itensSugeridos()
-  if (origem === 'banco') { must(await db.from(T_ITENS).insert(itens.map(({ turno, texto, ordem }) => ({ turno, texto, ordem }))).select('id')); return }
+  if (origem === 'banco') { must(await supabase.from(T_ITENS).insert(itens.map(({ turno, texto, ordem }) => ({ turno, texto, ordem }))).select('id')); return }
   const demo = origem === 'demo'
   gravarLocal(chave('check-itens', demo), demo, [...(lerLocal<ItemChecklist>(chave('check-itens', demo), demo) ?? []), ...itens])
 }
@@ -154,7 +151,7 @@ export async function usarChecklistSugerido(): Promise<void> {
 export async function marcarItem(itemId: string, data: string, feitoPor: string | null): Promise<void> {
   const origem = origemPara(T_ITENS)
   if (origem === 'banco') {
-    must(await db.from(T_REG).upsert({ item_id: itemId, data, feito_por: feitoPor?.trim() || null, feito_em: new Date().toISOString() }, { onConflict: 'item_id,data' }).select('id'))
+    must(await supabase.from(T_REG).upsert({ item_id: itemId, data, feito_por: feitoPor?.trim() || null, feito_em: new Date().toISOString() }, { onConflict: 'item_id,data' }).select('id'))
     return
   }
   const demo = origem === 'demo'
@@ -166,7 +163,7 @@ export async function marcarItem(itemId: string, data: string, feitoPor: string 
 
 export async function desmarcarItem(itemId: string, data: string): Promise<void> {
   const origem = origemPara(T_ITENS)
-  if (origem === 'banco') { must(await db.from(T_REG).delete().eq('item_id', itemId).eq('data', data).select('id')); return }
+  if (origem === 'banco') { must(await supabase.from(T_REG).delete().eq('item_id', itemId).eq('data', data).select('id')); return }
   const demo = origem === 'demo'
   gravarLocal(chave('check-reg', demo), demo, (lerLocal<RegistroChecklist>(chave('check-reg', demo), demo) ?? []).filter((r) => !(r.itemId === itemId && r.data === data)))
 }

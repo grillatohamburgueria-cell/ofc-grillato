@@ -5,6 +5,7 @@ import Contagem from './Contagem'
 import Perdas from './Perdas'
 import CmvReal from './CmvReal'
 import Parados from './Parados'
+import Codigos from './Codigos'
 
 const mod: AppModule = {
   id: 'estoque',
@@ -16,6 +17,7 @@ const mod: AppModule = {
     { path: 'estoque/perdas', label: 'Perdas e desperdício', element: <Perdas /> },
     { path: 'estoque/cmv-real', label: 'CMV real x teórico', element: <CmvReal /> },
     { path: 'estoque/parados', label: 'Giro e parados', element: <Parados /> },
+    { path: 'estoque/codigos', label: 'Códigos de barras', element: <Codigos /> },
   ],
 }
 export default mod
