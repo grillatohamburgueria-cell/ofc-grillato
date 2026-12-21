@@ -1,0 +1,85 @@
+/* Módulo Operação: etiquetas, checklist, produção e receita em lote. Pensado para celular e tablet da cozinha. */
+.op { display: grid; gap: 14px; }
+.op > .page-head { margin-bottom: 6px; }
+.op-sub { display: block; color: var(--mute); font-size: 12px; font-weight: 400; }
+.op-legenda { color: var(--mute); font-size: 13px; margin: 10px 0 0; }
+.op-h3 { margin: 16px 0 8px; font-size: 15px; }
+.op-mini { min-height: 36px !important; padding: 0 12px !important; font-size: 13px; }
+.op-grande { width: 100%; min-height: 52px; font-size: 17px; margin-top: 10px; }
+.op-acoes { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.op-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.op-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px 14px; }
+.op-form .op-largo { grid-column: 1 / -1; }
+.op-dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.op-check-in { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; min-height: 40px; }
+.op-check-in input { width: 20px; height: 20px; accent-color: #e8251a; }
+
+/* Escolha do item da etiqueta */
+.op-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.op-preset { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; min-height: 84px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--ink); cursor: pointer; }
+.op-preset b { font-size: 15px; line-height: 1.2; }
+.op-preset small { color: var(--mute); font-size: 12px; }
+.op-preset.ativo { border: 2px solid var(--red); background: var(--red-soft); }
+.op-preset.livre { border-style: dashed; justify-content: center; }
+.op-cons { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.op-cons.refrigerado { color: var(--blue); }
+.op-cons.congelado { color: #6b4fd8; }
+.op-cons.ambiente { color: var(--warn); }
+.op-copias { display: grid; grid-template-columns: 52px 1fr 52px; gap: 6px; }
+.op-copias input { text-align: center; }
+.op-copias .btn { padding: 0; font-size: 20px; min-height: 42px; }
+.op-previa { display: grid; place-items: center; padding: 18px 8px; margin-top: 12px; background: var(--panel-2); border-radius: var(--radius); overflow: hidden; }
+.op-previa .op-etq { zoom: 1.5; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); }
+@media (max-width: 420px) { .op-previa .op-etq { zoom: 1.2; } }
+
+/* A etiqueta (tela e impressão). Medidas em mm para sair no tamanho certo. */
+.op-etq { width: var(--w); height: var(--h); box-sizing: border-box; padding: 1.6mm 2mm; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; display: flex; flex-direction: column; gap: .6mm; overflow: hidden; line-height: 1.15; font-size: calc(var(--h) * .085); justify-content: space-between; }
+.op-etq-nome { font-weight: 800; font-size: 1.3em; line-height: 1.08; max-height: 2.2em; overflow: hidden; }
+.op-etq-cons { font-weight: 700; font-size: .95em; border-bottom: .3mm solid #000; padding-bottom: .5mm; }
+.op-etq-linha span, .op-etq-val span { font-weight: 700; }
+.op-etq-val { white-space: nowrap; font-size: 1.15em; font-weight: 800; border: .4mm solid #000; padding: .3mm 1mm; }
+.op-etq-pe { display: flex; justify-content: space-between; gap: 2mm; font-size: .9em; }
+.op-etq-obs { font-size: .78em; }
+.op-etq.pequena { font-size: calc(var(--h) * .09); padding: 1.2mm 1.5mm; gap: .3mm; }
+.op-etq.pequena .op-etq-nome { font-size: 1.3em; max-height: 1.1em; white-space: nowrap; text-overflow: ellipsis; }
+.op-impressao { display: none; }
+@media print {
+  body.op-imprimindo > :not(.op-impressao) { display: none !important; }
+  body.op-imprimindo { background: #fff !important; margin: 0; }
+  body.op-imprimindo::before, body.op-imprimindo::after { display: none !important; }
+  body.op-imprimindo .op-impressao { display: block; }
+  .op-impressao .op-etq { break-after: page; page-break-after: always; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .op-impressao .op-etq:last-child { break-after: auto; page-break-after: auto; }
+}
+
+/* Checklist */
+.op-barra { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.op-barra .tabs { margin-bottom: 0; border-bottom: 0; }
+.op-data { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.op-data .btn { min-width: 44px; font-size: 18px; }
+.op-quem { max-width: 360px; margin-bottom: 12px; }
+.op-progresso { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+.op-progresso span { display: block; height: 100%; background: var(--ok); transition: width .2s; }
+@media (prefers-reduced-motion: reduce) { .op-progresso span { transition: none; } }
+.op-check { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.op-check li label { display: flex; gap: 12px; align-items: flex-start; padding: 12px; min-height: 56px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); cursor: pointer; font-size: 16px; }
+.op-check li.feito label { background: var(--ok-soft); border-color: var(--ok); }
+.op-check li.feito label > span { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.op-check li.feito .op-sub { text-decoration: none; display: block; }
+.op-check input { width: 26px; height: 26px; accent-color: #0f7b3c; flex: none; margin: 0; }
+.op-edit { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.op-edit li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; }
+.op-edit input { font-size: 16px; min-height: 40px; padding: 4px 10px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); }
+.op-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 12px; }
+.op-add .field { flex: 1 1 240px; }
+
+/* Listas de produção / lote */
+.op-lista { list-style: none; margin: 0; padding: 0; }
+.op-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.op-lista.compacta li { padding: 6px 0; font-size: 14px; }
+.op-qtd { font-family: var(--font-head); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.op-lista.compacta .op-qtd { font-size: 15px; }
+@media (max-width: 520px) {
+  .op-edit li { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .op-edit li > .btn:last-child { grid-column: 1 / -1; }
+}

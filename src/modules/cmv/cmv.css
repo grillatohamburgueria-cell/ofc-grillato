@@ -1,0 +1,45 @@
+/* Módulo CMV e cardápio. Usa as variáveis de ui/styles.css. */
+.cmv { display: grid; gap: 14px; }
+.cmv > .page-head { margin-bottom: 6px; }
+.cmv-sub { display: block; color: var(--mute); font-size: 12px; font-weight: 400; }
+.cmv-mute { color: var(--mute); }
+.cmv-alto { color: var(--red); font-weight: 600; }
+.cmv-estim { display: inline-block; font-size: 11px; font-weight: 700; color: var(--warn); border: 1px dashed var(--warn); border-radius: 3px; padding: 0 4px; margin-left: 3px; vertical-align: middle; text-transform: uppercase; letter-spacing: .02em; }
+sup.cmv-estim { vertical-align: super; }
+.cmv-legenda { color: var(--mute); font-size: 13px; margin: 10px 0 0; }
+.cmv-filtros { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin-bottom: 12px; }
+.cmv-filtros .field { flex: 1 1 200px; max-width: 340px; }
+.cmv-check { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink); cursor: pointer; min-height: 40px; }
+.cmv-check input { width: 20px; height: 20px; accent-color: #e8251a; flex: none; }
+.cmv-check .cmv-sub { display: inline; margin-left: 4px; }
+.cmv-tabela td a { font-weight: 600; }
+.cmv-link { background: none; border: 0; padding: 0; color: var(--blue); font-weight: 600; cursor: pointer; text-align: left; min-height: 28px; text-decoration: underline; text-underline-offset: 2px; }
+.cmv-sel { background: var(--panel-2); }
+.cmv-mini { min-height: 34px !important; padding: 0 10px !important; font-size: 13px; }
+.cmv-qtd { display: inline-flex; align-items: center; gap: 6px; }
+.cmv-qtd input { width: 7.5em; min-height: 40px; font-size: 16px; text-align: right; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 8px; }
+.cmv-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 12px 0; }
+.cmv-add .field { flex: 1 1 200px; }
+.cmv-previa { margin: 8px 0 12px; }
+.cmv-botoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cmv-resumo { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; margin: 14px 0 6px; }
+.cmv-resumo > div { display: flex; flex-direction: column; }
+.cmv-resumo > div > span { color: var(--mute); font-size: 13px; }
+.cmv-resumo b { font-family: var(--font-head); font-size: 24px; font-variant-numeric: tabular-nums; }
+.cmv-resumo + .notice, .cmv .notice + .notice { margin-top: 8px; }
+.cmv-livre { list-style: none; margin: 0 0 4px; padding: 0; }
+.cmv-livre li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.cmv-conf { display: grid; gap: 6px; }
+.cmv-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.cmv-saida { margin-top: 14px; display: grid; gap: 8px; }
+.cmv-preco { background: var(--ink); color: var(--bg); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; }
+.cmv-preco span, .cmv-preco small { font-size: 13px; color: color-mix(in srgb, var(--bg) 75%, transparent); }
+.cmv-preco b { font-family: var(--font-head); font-size: 30px; font-variant-numeric: tabular-nums; }
+.cmv-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+.cmv-dl dt { color: var(--mute); }
+.cmv-dl dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.cmv-dl-mini { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--mute); padding-bottom: 6px; }
+@media (max-width: 520px) {
+  .cmv-duas { grid-template-columns: 1fr; }
+  .cmv-filtros .field { max-width: none; }
+}
