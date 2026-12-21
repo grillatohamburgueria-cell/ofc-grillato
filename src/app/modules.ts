@@ -6,7 +6,8 @@ import contas from '../modules/contas'
 import equipe from '../modules/equipe'
 import cmv from '../modules/cmv'
 import operacao from '../modules/operacao'
+import estoque from '../modules/estoque'
 import conta from './Seguranca'
 
 // Para adicionar uma área nova: crie src/modules/<area>/index.tsx exportando um AppModule e inclua aqui.
-export const modules: AppModule[] = [diagnostico, financeiro, contas, conciliacao, equipe, cmv, operacao, conta].sort((a, b) => a.order - b.order)
+export const modules: AppModule[] = [diagnostico, financeiro, contas, conciliacao, equipe, cmv, operacao, estoque, conta].sort((a, b) => a.order - b.order)
