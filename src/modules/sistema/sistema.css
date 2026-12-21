@@ -1,0 +1,26 @@
+/* Sistema → Alertas no celular / Cópias de segurança. Usa as variáveis de src/ui/styles.css. */
+.si { display: grid; gap: 16px; min-width: 0; }
+.si > .page-head { margin-bottom: 0; }
+.si-p { margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.si-acoes { display: grid; gap: 12px; }
+.si-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.si-nome { max-width: 360px; }
+.si-dica { margin: 0; font-size: 13px; color: var(--mute); }
+.si-passos { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+.si-texto { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+
+.si-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.si-item { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: grid; gap: 12px; background: var(--panel); }
+.si-item-topo { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.si-meta { font-size: 13px; color: var(--mute); margin-top: 2px; }
+.si-erro { color: var(--red); }
+.si-prefs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.si-pref { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.si-pref input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.si-pref span { display: grid; gap: 2px; }
+.si-pref small { color: var(--mute); font-size: 12px; line-height: 1.35; }
+@media (max-width: 520px) {
+  .si-item-topo .si-botoes { width: 100%; }
+  .si-item-topo .si-botoes .btn { flex: 1; padding: 0 8px; white-space: nowrap; }
+}
+.si-baixar { padding: 0 12px; }

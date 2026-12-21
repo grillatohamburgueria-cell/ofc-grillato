@@ -71,3 +71,11 @@ Antes de usar uma tabela ou visão, confira as colunas em `database.types.ts`.
   - Limite gratuito do Google esgotado: o chat avisa "O suporte gratuito atingiu o limite de hoje. Tente mais tarde." Os limites por minuto/dia aparecem no Google AI Studio (mudam com o tempo).
 - **Privacidade (importante):** na camada **gratuita** do Gemini, o Google pode usar as perguntas, as respostas e os dados que as ferramentas enviam (vendas, saldos, contas a pagar, nomes de fornecedores) para melhorar os produtos dele, inclusive com leitura por pessoas. Não cole dados pessoais sensíveis no chat (CPF, senhas, dados de clientes ou funcionários). Ativar o faturamento no Google AI Studio (camada paga) ou usar a Anthropic evita esse uso.
 - **Histórico:** `suporte_conversas` / `suporte_mensagens` (cada usuário lê só as suas; só a função grava).
+
+## Alertas no celular e cópia de segurança
+
+- **App instalável (PWA):** `public/manifest.webmanifest`, ícones em `public/icons/` (gerados por `scripts/gerar-icones.mjs`) e `public/sw.js`. O service worker **só** mostra notificações e abre o app ao tocar: não guarda páginas nem dados em cache.
+- **Alertas (Web Push, sem serviço pago):** tela *Sistema → Alertas no celular* (`src/modules/sistema/`). Aparelhos em `push_inscricoes` (cada pessoa só vê os seus; inscrição por `fn_push_inscrever`). A edge function `alertas` (verify_jwt desligado; token da rotina em `configuracoes.alertas_cron_token` ou login) calcula os avisos só lendo o banco (`supabase/functions/alertas/regras.ts`, testado) e envia com VAPID (`_shared/webpush.ts`, Web Crypto, testado). Não repete o mesmo item no mesmo dia (`alertas_enviados`). Operador recebe só temperatura e limpeza.
+- **Chaves VAPID:** `node scripts/gerar-chaves-vapid.mjs mailto:email` (só imprime). Guardar nos Secrets `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`/`VAPID_SUBJECT` ou, sem Secrets, em `seguranca.vapid_chaves`. A privada nunca vai para o repositório.
+- **iPhone:** só recebe com o site instalado na Tela de Início (iOS 16.4+).
+- **Cópia de segurança:** edge function `backup-semanal` (domingo 04:20) grava JSON gzip no bucket privado `backups` (só service_role), mantém 8 semanais + 2 manuais. Tela *Sistema → Cópias de segurança* (gestores) baixa por link assinado de 5 min. Fica no mesmo projeto: baixar uma por mês e guardar fora.
