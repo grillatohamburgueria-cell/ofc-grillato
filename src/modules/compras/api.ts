@@ -5,16 +5,14 @@
 //   nf_entrada_item (ligar item → insumo), depara_nf_insumo (lembrar a ligação para as próximas notas),
 //   commit_nf_entrada (dar entrada da nota no estoque), contas_a_pagar.nf_entrada_id (ligar boleto ↔ nota),
 //   fornecedores (contato), pedidos_compra / itens_pedido_compra, fn_registrar_recebimento.
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isDemo } from '../../lib/demo'
 import { supabase } from '../../lib/supabase'
+import type { TablesUpdate } from '../../lib/database.types'
 import { must } from '../../lib/useAsync'
 import { criarDemoCompras, type DemoCompras } from './demo'
 import { converter, normalizar } from './regras'
 import type { BaseCompras, Boleto, Fornecedor, InsumoC, ItemNota, ItemRecebido, NotaEntrada, Pedido, Recebimento, StatusPedido } from './tipos'
 
-// Tabelas novas ainda não estão em database.types.ts (gerado): cliente sem tipos só para elas.
-const db = supabase as unknown as SupabaseClient
 
 let memoria: DemoCompras | null = null
 const demo = () => (memoria ??= criarDemoCompras())
@@ -126,18 +124,18 @@ export async function ligarItem(base: BaseCompras, item: ItemNota, insumoId: str
   let deparaId: string | null = null
   if (fornecedorId) {
     // Sem índice único no banco: procura antes de inserir para não duplicar.
-    let q = db.from('depara_nf_insumo').select('id').eq('fornecedor_id', fornecedorId).eq('ativo', true)
+    let q = supabase.from('depara_nf_insumo').select('id').eq('fornecedor_id', fornecedorId).eq('ativo', true)
     q = item.ean ? q.or(`ean.eq.${item.ean},descricao_norm.eq."${norm.replace(/"/g, '')}"`) : q.eq('descricao_norm', norm)
     const achou = must(await q.limit(1)) as { id: string }[]
     const dados = { insumo_id: insumoId, fator_conversao_nf: fator, unidade_xml: item.unidade, updated_at: new Date().toISOString() }
-    if (achou[0]) { must(await db.from('depara_nf_insumo').update(dados).eq('id', achou[0].id).select('id')); deparaId = achou[0].id }
+    if (achou[0]) { must(await supabase.from('depara_nf_insumo').update(dados).eq('id', achou[0].id).select('id')); deparaId = achou[0].id }
     else {
-      const novo = must(await db.from('depara_nf_insumo').insert({ ...dados, fornecedor_id: fornecedorId, ean: item.ean, descricao_xml: item.descricao, descricao_norm: norm, ativo: true }).select('id')) as { id: string }[]
+      const novo = must(await supabase.from('depara_nf_insumo').insert({ ...dados, fornecedor_id: fornecedorId, ean: item.ean, descricao_xml: item.descricao, descricao_norm: norm, ativo: true }).select('id')) as { id: string }[]
       deparaId = novo[0]?.id ?? null
     }
   }
   for (const alvo of [item, ...iguais]) {
-    must(await db.from('nf_entrada_item').update({
+    must(await supabase.from('nf_entrada_item').update({
       insumo_id: insumoId, fator, qtd_convertida: converter(alvo.quantidade, fator), status_match: 'manual', depara_id: deparaId,
     }).eq('id', alvo.id).select('id'))
   }
@@ -148,13 +146,13 @@ export async function ligarItem(base: BaseCompras, item: ItemNota, insumoId: str
 export async function ignorarItem(itemId: string, ignorar: boolean): Promise<void> {
   const campos = ignorar ? { statusMatch: 'ignorado' } : { statusMatch: 'pendente', insumoId: null, fator: null, qtdConvertida: null, deparaId: null }
   if (isDemo()) { const x = demo().itens.find((i) => i.id === itemId); if (x) Object.assign(x, campos); return }
-  must(await db.from('nf_entrada_item').update(ignorar ? { status_match: 'ignorado' } : { status_match: 'pendente', insumo_id: null, fator: null, qtd_convertida: null, depara_id: null }).eq('id', itemId).select('id'))
+  must(await supabase.from('nf_entrada_item').update(ignorar ? { status_match: 'ignorado' } : { status_match: 'pendente', insumo_id: null, fator: null, qtd_convertida: null, depara_id: null }).eq('id', itemId).select('id'))
 }
 
 /** Dá entrada da nota no estoque (commit_nf_entrada): soma no saldo, atualiza custo médio e o histórico de preços. */
 export async function darEntrada(nfId: string): Promise<void> {
   if (isDemo()) { const n = demo().notas.find((x) => x.id === nfId); if (n) n.status = 'commitada'; return }
-  const { data, error } = await db.rpc('commit_nf_entrada', { p_id: nfId })
+  const { data, error } = await supabase.rpc('commit_nf_entrada', { p_id: nfId })
   if (error) throw new Error(error.message)
   if (!data) throw new Error('O banco não deu entrada: ainda há item sem insumo ou sem quantidade convertida. Se houver item "ignorado", o banco precisa da atualização da migração de compras (fale com o responsável pelo sistema).')
 }
@@ -167,12 +165,12 @@ export async function ligarBoleto(boletoId: string, nfId: string | null, fornece
     if (b) { b.nfEntradaId = nfId; if (nfId && !b.fornecedorId) b.fornecedorId = fornecedorId }
     return
   }
-  const campos: Record<string, unknown> = { nf_entrada_id: nfId, updated_at: new Date().toISOString() }
+  const campos: TablesUpdate<'contas_a_pagar'> = { nf_entrada_id: nfId, updated_at: new Date().toISOString() }
   if (nfId && fornecedorId) {
     const atual = must(await supabase.from('contas_a_pagar').select('fornecedor_id').eq('id', boletoId).limit(1))
     if (!atual[0]?.fornecedor_id) campos.fornecedor_id = fornecedorId
   }
-  must(await db.from('contas_a_pagar').update(campos).eq('id', boletoId).select('id'))
+  must(await supabase.from('contas_a_pagar').update(campos).eq('id', boletoId).select('id'))
 }
 
 // ───────────── Fornecedor ─────────────
@@ -252,7 +250,7 @@ type LinhaPedido = {
 
 export async function listarPedidos(): Promise<Pedido[]> {
   if (isDemo()) return clone(demo().pedidos).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
-  const res = await db.from('pedidos_compra')
+  const res = await supabase.from('pedidos_compra')
     .select('id, fornecedor_id, status, data_pedido, previsao_entrega, observacoes, enviado_em, nf_entrada_id, created_at, itens_pedido_compra(id, insumo_id, descricao, quantidade, unidade, quantidade_uso, preco_estimado, quantidade_recebida, ordem)')
     .order('created_at', { ascending: false }).limit(300)
   if (faltaNoBanco(res.error)) throw new MigracaoPendente()
@@ -280,14 +278,14 @@ export async function criarPedido(p: NovoPedido): Promise<string> {
     })
     return id
   }
-  const cab = await db.from('pedidos_compra').insert({ fornecedor_id: p.fornecedorId, observacoes: p.observacoes?.trim() || null, previsao_entrega: p.previsaoEntrega || null }).select('id')
+  const cab = await supabase.from('pedidos_compra').insert({ fornecedor_id: p.fornecedorId, observacoes: p.observacoes?.trim() || null, previsao_entrega: p.previsaoEntrega || null }).select('id')
   if (faltaNoBanco(cab.error)) throw new MigracaoPendente()
   const id = (must(cab) as { id: string }[])[0].id
-  const r = await db.from('itens_pedido_compra').insert(itens.map((i, k) => ({
+  const r = await supabase.from('itens_pedido_compra').insert(itens.map((i, k) => ({
     pedido_id: id, insumo_id: i.insumoId, descricao: i.descricao.slice(0, 200), quantidade: i.quantidade, unidade: i.unidade, quantidade_uso: i.quantidadeUso, preco_estimado: i.precoEstimado, ordem: k,
   }))).select('id')
   if (r.error) {
-    await db.from('pedidos_compra').delete().eq('id', id)
+    await supabase.from('pedidos_compra').delete().eq('id', id)
     throw new Error(r.error.message)
   }
   return id
@@ -300,7 +298,7 @@ export async function mudarStatusPedido(id: string, status: StatusPedido, texto?
     if (p) { p.status = status; if (status === 'enviado') p.enviadoEm = new Date().toISOString() }
     return
   }
-  const r = await db.from('pedidos_compra').update({ status, ...extra, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+  const r = await supabase.from('pedidos_compra').update({ status, ...extra, updated_at: new Date().toISOString() }).eq('id', id).select('id')
   if (faltaNoBanco(r.error)) throw new MigracaoPendente()
   if (!must(r).length) throw new Error('Não foi possível alterar o pedido (sem permissão?).')
 }
@@ -311,7 +309,7 @@ export async function alterarQuantidade(itemId: string, quantidade: number, quan
     for (const p of demo().pedidos) for (const i of p.itens) if (i.id === itemId) Object.assign(i, { quantidade, quantidadeUso })
     return
   }
-  must(await db.from('itens_pedido_compra').update({ quantidade, quantidade_uso: quantidadeUso }).eq('id', itemId).select('id'))
+  must(await supabase.from('itens_pedido_compra').update({ quantidade, quantidade_uso: quantidadeUso }).eq('id', itemId).select('id'))
 }
 
 // ───────────── Recebimento (tabela nova) ─────────────
@@ -323,7 +321,7 @@ type LinhaRec = {
 
 export async function listarRecebimentos(): Promise<Recebimento[]> {
   if (isDemo()) return clone(demo().recebimentos).sort((a, b) => b.recebidoEm.localeCompare(a.recebidoEm))
-  const res = await db.from('recebimentos_compra')
+  const res = await supabase.from('recebimentos_compra')
     .select('id, pedido_id, nf_entrada_id, recebido_por, recebido_em, status, observacoes, recebimentos_compra_itens(item_pedido_id, nf_item_id, insumo_id, descricao, conservacao, quantidade_esperada, quantidade_recebida, unidade, temperatura, validade, embalagem_ok, divergencia)')
     .order('recebido_em', { ascending: false }).limit(100)
   if (faltaNoBanco(res.error)) throw new MigracaoPendente()
@@ -352,8 +350,9 @@ export async function registrarRecebimento(r: Omit<Recebimento, 'id' | 'recebido
     }
     return
   }
-  const { error } = await db.rpc('fn_registrar_recebimento', {
-    p_pedido: r.pedidoId, p_nf: r.nfEntradaId, p_recebido_por: r.recebidoPor, p_status: r.status, p_observacoes: r.observacoes,
+  // Os parâmetros da função aceitam nulo; o gerador de tipos não sabe disso (por isso o `as string`).
+  const { error } = await supabase.rpc('fn_registrar_recebimento', {
+    p_pedido: r.pedidoId as string, p_nf: r.nfEntradaId as string, p_recebido_por: r.recebidoPor, p_status: r.status, p_observacoes: r.observacoes as string,
     p_itens: r.itens.map((i) => ({
       item_pedido_id: i.itemPedidoId, nf_item_id: i.nfItemId, insumo_id: i.insumoId, descricao: i.descricao, conservacao: i.conservacao,
       quantidade_esperada: i.quantidadeEsperada, quantidade_recebida: i.quantidadeRecebida, unidade: i.unidade, temperatura: i.temperatura,

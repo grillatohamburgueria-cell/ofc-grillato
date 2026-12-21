@@ -4,7 +4,6 @@
 //   20261221050000 aplicada, grava pelas funções novas (fn_contagem_registrar / fn_contagem_finalizar);
 //   sem ela, cai nas funções antigas (fn_confirmar_inventario) e a tela avisa a diferença.
 // - Perdas: precisam da migração (tabela estoque_perdas + fn_registrar_perda). Sem ela, a tela avisa.
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isDemo } from '../../lib/demo'
 import { addDays, today } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
@@ -15,8 +14,6 @@ import type {
   BaseEstoque, Categoria, Contagem, ItemContagem, ItemEstoque, LinhaFicha, MotivoPerda, Movimento, Perda, ProdutoSimples, StatusContagem, TipoMov,
 } from './tipos'
 
-// Tabelas/funções novas ainda não estão em database.types.ts (gerado): cliente sem tipos.
-const db = supabase as unknown as SupabaseClient
 type Erro = { code?: string; message?: string } | null
 type Res<T> = { data: T | null; error: { message: string; code?: string } | null }
 
@@ -53,9 +50,9 @@ const deMov = (m: LinhaMov): Movimento => ({
 /** Movimentos entre dois instantes ISO (de exclusivo, até inclusivo). */
 export async function carregarMovimentos(de: string, ate: string): Promise<Movimento[]> {
   if (isDemo()) return demo().movimentos.filter((m) => m.em > de && m.em <= ate)
-  const rows = await todas<LinhaMov>((a, b) => db.from('movimentacoes_estoque')
+  const rows = await todas<LinhaMov>((a, b) => supabase.from('movimentacoes_estoque')
     .select('insumo_id, tipo, quantidade, valor_total, custo_unit_momento, referencia_tipo, created_at')
-    .gt('created_at', de).lte('created_at', ate).order('created_at').order('id').range(a, b))
+    .gt('created_at', de).lte('created_at', ate).order('created_at').order('id').range(a, b).overrideTypes<LinhaMov[], { merge: false }>())
   return rows.map(deMov)
 }
 
@@ -68,9 +65,9 @@ export async function carregarBase(): Promise<BaseEstoque> {
   const [ins, cats, movs] = await Promise.all([
     supabase.from('insumos').select('id, nome, categoria_id, unidade_uso, unidade_compra, fator_conversao, custo_unitario, estoque_atual, estoque_minimo').eq('ativo', true).order('nome'),
     supabase.from('categorias_insumo').select('id, nome').order('nome'),
-    todas<LinhaMov>((a, b) => db.from('movimentacoes_estoque')
+    todas<LinhaMov>((a, b) => supabase.from('movimentacoes_estoque')
       .select('insumo_id, tipo, quantidade, valor_total, custo_unit_momento, referencia_tipo, created_at')
-      .gte('created_at', new Date(`${desde}T00:00:00`).toISOString()).order('created_at').order('id').range(a, b)),
+      .gte('created_at', new Date(`${desde}T00:00:00`).toISOString()).order('created_at').order('id').range(a, b).overrideTypes<LinhaMov[], { merge: false }>()),
   ])
   const categorias: Categoria[] = must(cats)
   const nomeCat = new Map(categorias.map((c) => [c.id, c.nome]))
@@ -86,6 +83,14 @@ export async function carregarBase(): Promise<BaseEstoque> {
     }
   })
   return { demo: false, itens, categorias, movimentos: movs.map(deMov), desde, fontes: ['insumos', 'categorias_insumo', 'movimentacoes_estoque'] }
+}
+
+/** Lista leve de insumos (sem movimentos), para a tela de códigos de barras. Inclui inativos, para mostrar o nome. */
+export type InsumoLista = { id: string; nome: string; unidadeCompra: string; ativo: boolean }
+export async function carregarInsumosLista(): Promise<InsumoLista[]> {
+  if (isDemo()) return demo().itens.map((i) => ({ id: i.id, nome: i.nome, unidadeCompra: i.unidadeCompra, ativo: true }))
+  const rows = await todas((a, b) => supabase.from('insumos').select('id, nome, unidade_compra, unidade_uso, ativo').order('nome').order('id').range(a, b))
+  return rows.map((i) => ({ id: i.id, nome: i.nome, unidadeCompra: i.unidade_compra ?? i.unidade_uso ?? 'un', ativo: i.ativo !== false }))
 }
 
 // ───────────── Contagem ─────────────
@@ -108,7 +113,7 @@ const deSessao = (s: LinhaSessao): Contagem => ({
 
 export async function listarContagens(): Promise<Contagem[]> {
   if (isDemo()) return demo().contagens.map((c) => ({ ...c }))
-  const rows = must(await db.from('inventario_sessoes')
+  const rows = must(await supabase.from('inventario_sessoes')
     .select('id, tipo, status, descricao, filtro, aberta_em, aberta_por, confirmada_em, confirmada_por, justificativa, total_itens, itens_contados, itens_divergentes, valor_divergencia')
     .order('aberta_em', { ascending: false }).limit(60) as unknown as Res<LinhaSessao[]>)
   return rows.map(deSessao)
@@ -117,7 +122,7 @@ export async function listarContagens(): Promise<Contagem[]> {
 type LinhaItemCont = { insumo_id: string; estoque_teorico: number | string; qtd_contada: number | string | null; recontagem: number | string | null; fator: number | string | null; custo_unitario: number | string | null; contado_em: string | null; contado_por: string | null }
 export async function itensDaContagem(sessaoId: string): Promise<ItemContagem[]> {
   if (isDemo()) return (demo().itensContagem.get(sessaoId) ?? []).map((i) => ({ ...i }))
-  const rows = await todas<LinhaItemCont>((a, b) => db.from('inventario_itens')
+  const rows = await todas<LinhaItemCont>((a, b) => supabase.from('inventario_itens')
     .select('insumo_id, estoque_teorico, qtd_contada, recontagem, fator, custo_unitario, contado_em, contado_por')
     .eq('sessao_id', sessaoId).order('id').range(a, b))
   return rows.map((r) => ({
@@ -140,7 +145,7 @@ export async function abrirContagem(n: NovaContagem): Promise<string> {
     d.contagens.unshift({ id, tipo: n.escopo === 'tudo' ? 'GERAL' : 'CATEGORIA', status: 'aberta', descricao: desc, filtro: n.categoriaId, abertaEm: new Date().toISOString(), abertaPor: n.responsavel.trim(), finalizadaEm: null, finalizadaPor: null, justificativa: null, totalItens: itens.length, itensContados: 0, itensDivergentes: null, valorDivergencia: null })
     return id
   }
-  const { data, error } = await db.rpc('fn_abrir_inventario', { p_tipo: n.escopo === 'tudo' ? 'GERAL' : 'CATEGORIA', p_desc: desc, p_filtro: n.escopo === 'tudo' ? null : n.categoriaId })
+  const { data, error } = await supabase.rpc('fn_abrir_inventario', { p_tipo: n.escopo === 'tudo' ? 'GERAL' : 'CATEGORIA', p_desc: desc, p_filtro: n.escopo === 'tudo' ? undefined : n.categoriaId ?? undefined })
   if (error) throw new Error(traduzir(error.message))
   return data as string
 }
@@ -151,7 +156,7 @@ export async function cancelarContagem(sessaoId: string): Promise<void> {
     if (c) c.status = 'cancelada'
     return
   }
-  must(await db.from('inventario_sessoes').update({ status: 'cancelada' }).eq('id', sessaoId).eq('status', 'aberta').select('id'))
+  must(await supabase.from('inventario_sessoes').update({ status: 'cancelada' }).eq('id', sessaoId).eq('status', 'aberta').select('id'))
 }
 
 /** Resultado de gravação: `antigo` = banco sem a migração (gravou pelo caminho antigo). */
@@ -177,12 +182,12 @@ export async function registrarContagem(sessaoId: string, itens: { insumoId: str
     if (c) c.itensContados = lista.filter((l) => l.contado != null).length
     return 'demo'
   }
-  const { error } = await db.rpc('fn_contagem_registrar', { p_sessao: sessaoId, p_itens: itens.map((i) => ({ insumo_id: i.insumoId, quantidade: i.quantidade })), p_responsavel: responsavel.trim() || null })
+  const { error } = await supabase.rpc('fn_contagem_registrar', { p_sessao: sessaoId, p_itens: itens.map((i) => ({ insumo_id: i.insumoId, quantidade: i.quantidade })), p_responsavel: responsavel.trim() || undefined })
   if (!error) return 'novo'
   if (!faltaFuncao(error)) throw new Error(traduzir(error.message))
 
   // Caminho antigo (sem a migração): grava direto, com o saldo do sistema deste momento.
-  const sessao = must(await db.from('inventario_sessoes').select('status').eq('id', sessaoId).single() as unknown as Res<{ status: string }>)
+  const sessao = must(await supabase.from('inventario_sessoes').select('status').eq('id', sessaoId).single() as unknown as Res<{ status: string }>)
   if (sessao.status !== 'aberta') throw new Error('Esta contagem já foi finalizada ou cancelada.')
   const ids = itens.map((i) => i.insumoId)
   const ins = must(await supabase.from('insumos').select('id, estoque_atual, custo_unitario, fator_conversao').in('id', ids))
@@ -194,11 +199,11 @@ export async function registrarContagem(sessaoId: string, itens: { insumoId: str
       const dados = it.quantidade == null
         ? { qtd_contada: null, contado_em: null, contado_por: null }
         : { qtd_contada: it.quantidade, recontagem: null, contado_em: agora, contado_por: responsavel.trim() || null, estoque_teorico: num(i?.estoque_atual) ?? 0, custo_unitario: num(i?.custo_unitario) ?? 0, fator: num(i?.fator_conversao) || 1 }
-      must(await db.from('inventario_itens').update(dados).eq('sessao_id', sessaoId).eq('insumo_id', it.insumoId).select('id'))
+      must(await supabase.from('inventario_itens').update(dados).eq('sessao_id', sessaoId).eq('insumo_id', it.insumoId).select('id'))
     }))
   }
-  const { count } = await db.from('inventario_itens').select('id', { count: 'exact', head: true }).eq('sessao_id', sessaoId).not('qtd_contada', 'is', null)
-  if (count != null) await db.from('inventario_sessoes').update({ itens_contados: count }).eq('id', sessaoId)
+  const { count } = await supabase.from('inventario_itens').select('id', { count: 'exact', head: true }).eq('sessao_id', sessaoId).not('qtd_contada', 'is', null)
+  if (count != null) await supabase.from('inventario_sessoes').update({ itens_contados: count }).eq('id', sessaoId)
   return 'antigo'
 }
 
@@ -227,7 +232,7 @@ export async function finalizarContagem(sessaoId: string, responsavel: string, o
     Object.assign(c, { status: 'confirmada', finalizadaEm: agora, finalizadaPor: quem || null, justificativa: `contagem${obs ? `: ${obs}` : ''}`, itensContados: contados.length, itensDivergentes: div, valorDivergencia: abs })
     return { itensContados: contados.length, itensDivergentes: div, modo: 'demo' }
   }
-  const { data, error } = await db.rpc('fn_contagem_finalizar', { p_sessao: sessaoId, p_responsavel: quem || null, p_observacao: obs || null })
+  const { data, error } = await supabase.rpc('fn_contagem_finalizar', { p_sessao: sessaoId, p_responsavel: quem || undefined, p_observacao: obs || undefined })
   if (!error) {
     const r = data as { itens_contados: number; itens_divergentes: number }
     return { itensContados: r.itens_contados, itensDivergentes: r.itens_divergentes, modo: 'novo' }
@@ -235,7 +240,7 @@ export async function finalizarContagem(sessaoId: string, responsavel: string, o
   if (!faltaFuncao(error)) throw new Error(traduzir(error.message))
   // Caminho antigo: fn_confirmar_inventario (exige justificativa; o "quem" vai no texto).
   const just = `contagem · finalizada por ${quem || 'não informado'}${obs ? ` · ${obs}` : ''}`.slice(0, 300)
-  const r2 = await db.rpc('fn_confirmar_inventario', { p_sessao: sessaoId, p_justificativa: just })
+  const r2 = await supabase.rpc('fn_confirmar_inventario', { p_sessao: sessaoId, p_justificativa: just })
   if (r2.error) throw new Error(traduzir(r2.error.message))
   const linha = (Array.isArray(r2.data) ? r2.data[0] : r2.data) as { itens_ajustados?: number } | null
   return { itensContados: NaN, itensDivergentes: linha?.itens_ajustados ?? NaN, modo: 'antigo' }
@@ -262,7 +267,7 @@ export async function carregarPerdas(desde: string): Promise<BasePerdas> {
     return { disponivel: true, perdas: d.perdas.filter((p) => p.em.slice(0, 10) >= desde).map((p) => ({ ...p })), produtos: d.produtos, fichas: d.fichas }
   }
   const [per, prods, cats, fichas] = await Promise.all([
-    db.from('estoque_perdas').select('id, ocorrida_em, tipo_item, insumo_id, produto_id, quantidade, unidade, motivo, observacao, registrado_por, valor_custo, itens_sem_custo, estornada_em')
+    supabase.from('estoque_perdas').select('id, ocorrida_em, tipo_item, insumo_id, produto_id, quantidade, unidade, motivo, observacao, registrado_por, valor_custo, itens_sem_custo, estornada_em')
       .gte('ocorrida_em', new Date(`${desde}T00:00:00`).toISOString()).order('ocorrida_em', { ascending: false }).limit(1000),
     supabase.from('produtos').select('id, nome, categoria_id, ativo').order('nome'),
     supabase.from('categorias_produto').select('id, nome'),
@@ -304,7 +309,7 @@ export async function registrarPerda(p: NovaPerda): Promise<void> {
     d.perdas.unshift({ id, em, tipoItem: p.tipo, insumoId: p.tipo === 'insumo' ? p.itemId : null, produtoId: p.tipo === 'produto' ? p.itemId : null, quantidade: p.quantidadeUso, unidade, motivo: p.motivo, observacao: p.observacao.trim() || null, registradoPor: p.responsavel.trim() || null, valor, itensSemCusto: sem, estornada: false })
     return
   }
-  const { error } = await db.rpc('fn_registrar_perda', { p_tipo: p.tipo, p_item: p.itemId, p_quantidade: p.quantidadeUso, p_motivo: p.motivo, p_observacao: p.observacao.trim() || null, p_responsavel: p.responsavel.trim() || null })
+  const { error } = await supabase.rpc('fn_registrar_perda', { p_tipo: p.tipo, p_item: p.itemId, p_quantidade: p.quantidadeUso, p_motivo: p.motivo, p_observacao: p.observacao.trim() || undefined, p_responsavel: p.responsavel.trim() || undefined })
   if (error) throw new Error(faltaFuncao(error) ? 'O banco ainda não tem o registro de perdas (falta aplicar a atualização do estoque).' : traduzir(error.message))
 }
 
@@ -324,7 +329,7 @@ export async function estornarPerda(id: string, motivo: string): Promise<void> {
     }
     return
   }
-  const { error } = await db.rpc('fn_estornar_perda', { p_perda: id, p_motivo: motivo })
+  const { error } = await supabase.rpc('fn_estornar_perda', { p_perda: id, p_motivo: motivo })
   if (error) throw new Error(traduzir(error.message))
 }
 

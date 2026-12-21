@@ -314,9 +314,15 @@ export function cascata(e: EntradaDiagnostico, rp: ResumoPeriodo = resumoPeriodo
     passos.push({ rotulo: 'Variação do caixa no período', valor: variacao, tipo: 'subtotal', fonte: fMov })
     const saldoReal = fonteOk(e, 'resumo') ? e.resumo!.saldoConsolidado : null
     if (e.saldoInicialPeriodo != null) {
-      passos.push({ rotulo: 'Saldo no início do período', valor: e.saldoInicialPeriodo, tipo: 'delta', fonte: fontesDe(e, 'resumo'), nota: 'Informado no início do período.' })
+      const calc = e.saldoInicialCalculado
+      const fIni = calc ? calc.fontes : fontesDe(e, 'resumo')
+      passos.push({
+        rotulo: 'Saldo no início do período', valor: e.saldoInicialPeriodo, tipo: 'delta', fonte: fIni,
+        nota: calc ? `Calculado a partir do saldo de hoje e do extrato${calc.completo ? '' : ' (incompleto: veja as lacunas)'}. Não é um saldo registrado.` : 'Informado no início do período.',
+      })
+      if (calc) lacunas.push(...calc.avisos.map((a) => `Saldo inicial calculado: ${a}`))
       const deveria = r2(e.saldoInicialPeriodo + variacao)
-      passos.push({ rotulo: 'Deveria existir nas contas', valor: deveria, tipo: 'subtotal', fonte: [...fMov, ...fontesDe(e, 'resumo')] })
+      passos.push({ rotulo: 'Deveria existir nas contas', valor: deveria, tipo: 'subtotal', fonte: [...new Set([...fMov, ...fIni])] })
       if (saldoReal != null) {
         const dif = r2(saldoReal - deveria)
         if (Math.abs(dif) >= 0.01) passos.push({ rotulo: 'Diferença não explicada', valor: dif, tipo: 'delta', fonte: fontesDe(e, 'resumo'), causa: dif < 0, nota: 'Saídas ou entradas que não foram lançadas.' })

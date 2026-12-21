@@ -1,13 +1,10 @@
 // Leitura do histórico de mudanças (public.auditoria_acesso). Só gestores enxergam (RLS).
 // No modo demonstração devolve dados inventados.
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isDemo } from '../../lib/demo'
 import { supabase } from '../../lib/supabase'
 import { DEMO_USUARIOS, demoEventos } from './demo'
 import type { Evento } from './frases'
 
-// A tabela ainda não está nos tipos gerados (database.types.ts): cliente sem tipos só aqui.
-const sb = supabase as unknown as SupabaseClient
 
 export const MUDANCAS = ['INSERT', 'UPDATE', 'DELETE', 'EXCLUSAO']
 export const POR_PAGINA = 150
@@ -50,8 +47,8 @@ export async function carregar(f: Filtro): Promise<{ eventos: Evento[]; temMais:
   if (f.item) {
     // Registros da linha + resumos de lote que a incluem.
     const [a, b] = await Promise.all([
-      sb.from('auditoria_acesso').select(COLS).eq('alvo', f.item.tabela).eq('alvo_id', f.item.id).order('criado_em', { ascending: false }).limit(POR_PAGINA),
-      sb.from('auditoria_acesso').select(COLS).eq('alvo', f.item.tabela).is('alvo_id', null).contains('detalhe', { ids: [f.item.id] }).order('criado_em', { ascending: false }).limit(50),
+      supabase.from('auditoria_acesso').select(COLS).eq('alvo', f.item.tabela).eq('alvo_id', f.item.id).order('criado_em', { ascending: false }).limit(POR_PAGINA),
+      supabase.from('auditoria_acesso').select(COLS).eq('alvo', f.item.tabela).is('alvo_id', null).contains('detalhe', { ids: [f.item.id] }).order('criado_em', { ascending: false }).limit(50),
     ])
     if (a.error) throw new Error(a.error.message)
     if (b.error) throw new Error(b.error.message)
@@ -59,7 +56,7 @@ export async function carregar(f: Filtro): Promise<{ eventos: Evento[]; temMais:
     evs.sort((x, y) => (x.criado_em < y.criado_em ? 1 : -1))
     return { eventos: evs, temMais: false }
   }
-  let q = sb.from('auditoria_acesso').select(COLS)
+  let q = supabase.from('auditoria_acesso').select(COLS)
   if (f.desde) q = q.gte('criado_em', inicioDoDia(f.desde))
   if (f.ate) q = q.lte('criado_em', fimDoDia(f.ate))
   if (f.antesDe) q = q.lt('criado_em', f.antesDe)
@@ -81,7 +78,7 @@ export type Usuario = { ator: string; nome: string | null; email: string | null 
 
 export async function usuarios(): Promise<Usuario[]> {
   if (isDemo()) return DEMO_USUARIOS
-  const { data, error } = await sb.rpc('fn_historico_usuarios')
+  const { data, error } = await supabase.rpc('fn_historico_usuarios')
   if (error) return [] // função ainda não criada (migração pendente): filtro "Quem" fica só com "Rotinas e sistema"
   return (data ?? []) as Usuario[]
 }

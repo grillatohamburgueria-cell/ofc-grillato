@@ -2,7 +2,6 @@
 // - Modo demonstração: dados de exemplo em memória (somem ao recarregar a página).
 // - Banco sem as tabelas novas (migração 20261221070000 não aplicada): as telas avisam e não gravam nada.
 // - Cozinha (operador) só usa fn_entregadores, fn_entregas_pedidos_do_dia e a tabela entregas.
-import type { SupabaseClient } from '@supabase/supabase-js'
 import { isDemo } from '../../lib/demo'
 import { dateBR, today } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
@@ -12,8 +11,6 @@ import type { Entrega, FaixaKm, RegraPagamento, ValorBairro } from './regras'
 
 export type { Entregador, PedidoEntrega }
 
-// As tabelas e funções novas ainda não estão em database.types.ts (gerado): cliente sem tipos só para elas.
-const db = supabase as unknown as SupabaseClient
 
 export type Origem = 'demo' | 'banco' | 'sem_migracao'
 export const MIGRACAO = '20261221070000_entregas_fechamento_caixa.sql'
@@ -92,9 +89,9 @@ export async function carregarDia(data: string): Promise<Dia> {
     return { origem: 'demo', entregadores: d.entregadores, pedidos: d.base.pedidos.filter((p) => doDia(p.criadoEm)), entregas: d.base.entregas.filter((e) => e.data === data) }
   }
   const [ent, ped, lista] = await Promise.all([
-    db.rpc('fn_entregadores'),
-    db.rpc('fn_entregas_pedidos_do_dia', { p_data: data }),
-    lerEntregas((cols) => db.from('entregas').select(cols).eq('data', data).order('created_at')),
+    supabase.rpc('fn_entregadores'),
+    supabase.rpc('fn_entregas_pedidos_do_dia', { p_data: data }),
+    lerEntregas((cols) => supabase.from('entregas').select(cols).eq('data', data).order('created_at')),
   ])
   if (faltaMigracao(ent.error) || faltaMigracao(ped.error) || faltaMigracao(lista.error)) return { origem: 'sem_migracao', entregadores: [], pedidos: [], entregas: [] }
   const pedidos = ok(ped as { data: { numero_pedido: string; canal: string; criado_em: string; bairro: string | null; taxa_entrega: number | string | null; distancia_km: number | string | null }[] | null; error: Erro })
@@ -139,14 +136,14 @@ export async function marcarEntrega(m: Marcacao, existente: Entrega | null): Pro
     d.base.entregas = existente ? d.base.entregas.map((e) => (e.id === existente.id ? nova : e)) : [...d.base.entregas, nova]
     return
   }
-  if (existente) ok(await db.from('entregas').update(linha).eq('id', existente.id).select('id'))
-  else ok(await db.from('entregas').insert(linha).select('id'))
+  if (existente) ok(await supabase.from('entregas').update(linha).eq('id', existente.id).select('id'))
+  else ok(await supabase.from('entregas').insert(linha).select('id'))
 }
 
 export async function desmarcarEntrega(e: Entrega): Promise<void> {
   if (e.pagamentoId) throw new Error('Esta entrega já entrou num pagamento. Cancele o pagamento antes.')
   if (isDemo()) { const d = demo(); d.base.entregas = d.base.entregas.filter((x) => x.id !== e.id); return }
-  ok(await db.from('entregas').delete().eq('id', e.id).select('id'))
+  ok(await supabase.from('entregas').delete().eq('id', e.id).select('id'))
 }
 
 /** Marca vários pedidos de uma vez com o mesmo entregador. */
@@ -190,9 +187,9 @@ export async function carregarPeriodo(ini: string, fim: string): Promise<Periodo
     }
   }
   const [ent, reg, cfg] = await Promise.all([
-    lerEntregas((cols) => db.from('entregas').select(cols).gte('data', ini).lte('data', fim).order('data').limit(5000)),
-    db.from('entregas_regras').select('id, colaborador_id, modo, diaria, valor_entrega, valor_padrao, faixas_km, bairros, vigente_desde, observacao').order('vigente_desde'),
-    db.from('entregas_config').select('loja_lat, loja_lng').eq('id', 1).maybeSingle(),
+    lerEntregas((cols) => supabase.from('entregas').select(cols).gte('data', ini).lte('data', fim).order('data').limit(5000)),
+    supabase.from('entregas_regras').select('id, colaborador_id, modo, diaria, valor_entrega, valor_padrao, faixas_km, bairros, vigente_desde, observacao').order('vigente_desde'),
+    supabase.from('entregas_config').select('loja_lat, loja_lng').eq('id', 1).maybeSingle(),
   ])
   if (faltaMigracao(ent.error) || faltaMigracao(reg.error) || faltaMigracao(cfg.error)) {
     return { origem: 'sem_migracao', entregas: [], regras: [], motoboys: [], pagamentos: [], loja: { lat: null, lng: null } }
@@ -241,12 +238,12 @@ export async function salvarRegra(r: RegraPagamento): Promise<void> {
     faixas_km: faixas.map((f) => ({ ate_km: f.ateKm, valor: f.valor })), bairros: bairros.map((b) => ({ bairro: b.bairro.trim(), valor: b.valor })),
     vigente_desde: r.vigenteDesde, observacao: r.observacao?.trim() || null, updated_at: new Date().toISOString(),
   }
-  ok(await db.from('entregas_regras').upsert(linha, { onConflict: 'colaborador_id,vigente_desde' }).select('id'))
+  ok(await supabase.from('entregas_regras').upsert(linha, { onConflict: 'colaborador_id,vigente_desde' }).select('id'))
 }
 
 export async function salvarLoja(lat: number | null, lng: number | null): Promise<void> {
   if (isDemo()) { demoLoja = { lat, lng }; return }
-  ok(await db.from('entregas_config').upsert({ id: 1, loja_lat: lat, loja_lng: lng, updated_at: new Date().toISOString() }).select('id'))
+  ok(await supabase.from('entregas_config').upsert({ id: 1, loja_lat: lat, loja_lng: lng, updated_at: new Date().toISOString() }).select('id'))
 }
 
 /** Cadastra um entregador novo como colaborador (vínculo motoboy). Empresa de entrega: use o nome da empresa. */
@@ -302,7 +299,7 @@ export async function gerarPagamento(args: {
   }
   for (const [k, lista] of porValor) {
     for (let i = 0; i < lista.length; i += 200) {
-      ok(await db.from('entregas').update({ pagamento_id: pag.data.id, valor_pago: k === 'null' ? null : Number(k) }).in('id', lista.slice(i, i + 200)).select('id'))
+      ok(await supabase.from('entregas').update({ pagamento_id: pag.data.id, valor_pago: k === 'null' ? null : Number(k) }).in('id', lista.slice(i, i + 200)).select('id'))
     }
   }
 }
@@ -329,7 +326,7 @@ export async function conferencia(ini: string, fim: string): Promise<Conferencia
   const refs: string[] = []
   let falhou = false
   for (let de = 0; de < 20000; de += 1000) {
-    const r = await db.from('anotaai_eventos').select('pedido_ref').eq('tipo', 'DELIVERY')
+    const r = await supabase.from('anotaai_eventos').select('pedido_ref').eq('tipo', 'DELIVERY')
       .gte('payload->>createdAt', isoDia(ini)).lt('payload->>createdAt', isoDia(fim, true)).order('id').range(de, de + 999)
     if (r.error) { falhou = true; break }
     const lote = (r.data ?? []) as { pedido_ref: string | null }[]

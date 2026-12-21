@@ -48,6 +48,17 @@ export type SaudeDados = {
   produtosPendentes: number | null
 }
 
+/** Saldo no início do período calculado pelo sistema (saldo de hoje − extrato do período). Ver saldoInicial.ts. */
+export type SaldoInicialCalculado = {
+  valor: number
+  inicio: string
+  contas: { id: string; nome: string; saldoAtual: number; saldoEm: string | null; movimentoPeriodo: number; saldoInicial: number; primeiroExtrato: string | null; cobre: boolean }[]
+  /** Por que o valor pode não bater (conta sem extrato no período, conta sem saldo de hoje). */
+  avisos: string[]
+  completo: boolean
+  fontes: string[]
+}
+
 export type Recebivel = { data: string; valor: number; canal: Canal }
 
 export type EntradaDiagnostico = {
@@ -66,8 +77,10 @@ export type EntradaDiagnostico = {
   premissas: Record<string, number> | null
   /** Data (local) do último pedido importado em `pedidos`. null = não foi possível consultar. */
   ultimoPedido: { data: string | null; fontes: string[] } | null
-  /** Saldo no início do período de 30 dias, quando existe registro independente. */
+  /** Saldo no início do período de 30 dias (registrado ou calculado; ver saldoInicialCalculado). */
   saldoInicialPeriodo: number | null
+  /** Presente quando saldoInicialPeriodo foi calculado a partir do saldo de hoje e do extrato (não registrado). */
+  saldoInicialCalculado?: SaldoInicialCalculado | null
   status: StatusFonte[]
   lacunas: Lacuna[]
 }
