@@ -1,4 +1,5 @@
-// Gera o par de chaves VAPID dos alertas no celular (Web Push). Rodar UMA vez, pelo diretor:
+// OPCIONAL: a função `alertas` já gera e guarda o par sozinha na primeira vez (ninguém vê a privada).
+// Use este script só se quiser gerar as chaves à mão (ex.: para os Secrets):
 //   node scripts/gerar-chaves-vapid.mjs mailto:seu-email@exemplo.com
 // Só imprime na tela: NADA é gravado em arquivo. Nunca commite a chave privada.
 // Formato igual ao da biblioteca web-push (pública 65 bytes, privada 32 bytes, base64url).

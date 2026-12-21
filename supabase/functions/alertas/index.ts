@@ -12,10 +12,12 @@
 //   { acao: "previa" }  (só gestor)           → o que seria avisado agora (sem enviar)
 //
 // Chaves VAPID: Secrets VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT; se não existirem,
-// lê seguranca.vapid_chaves por fn_vapid_chaves() (só service_role). A privada nunca sai daqui.
+// seguranca.vapid_chaves (fn_vapid_chaves); se também não houver, gera o par na primeira chamada e
+// grava por fn_vapid_salvar (só service_role). A privada nunca sai do servidor.
 import { auditar, consumirLimite, erroInterno, exigirUsuario, falha, lerJson, preflight, resposta, servico } from "../_shared/seguranca.ts";
 import { HEADER_ROTINA, rotinaAutorizada } from "../_shared/rotina.ts";
-import { type ChavesVapid, enviarPush, validarChaves } from "../_shared/webpush.ts";
+import { type ChavesVapid, enviarPush } from "../_shared/webpush.ts";
+import { resolverChaves } from "../_shared/vapid.ts";
 import {
   agoraEmSaoPaulo, type Agora, calcularAlertas, type Conta, type Dados, diaOperacao, type Documento, type Equipamento, type Leitura,
   montarNotificacao, paraAparelho, type Prefs, type Rodada, somarDias, type TarefaLimpeza,
@@ -28,19 +30,23 @@ const MAX_NOTIFICACOES_POR_APARELHO = 4;
 // ───────────── Chaves ─────────────
 
 async function chavesVapid(): Promise<ChavesVapid | null> {
-  const env = { publica: Deno.env.get("VAPID_PUBLIC_KEY") ?? "", privada: Deno.env.get("VAPID_PRIVATE_KEY") ?? "", assunto: Deno.env.get("VAPID_SUBJECT") ?? "" };
-  if (env.publica && env.privada) {
-    const erro = validarChaves(env);
-    if (erro) { console.error("VAPID (secrets):", erro); return null; }
-    return env;
-  }
-  const { data, error } = await sb.rpc("fn_vapid_chaves");
-  if (error) { console.error("VAPID (banco):", error.message); return null; }
-  const linha = (Array.isArray(data) ? data[0] : data) as ChavesVapid | undefined;
-  if (!linha) return null;
-  const erro = validarChaves(linha);
-  if (erro) { console.error("VAPID (banco):", erro); return null; }
-  return linha;
+  const linha = (data: unknown) => ((Array.isArray(data) ? data[0] : data) as ChavesVapid | undefined) ?? null;
+  const r = await resolverChaves({
+    env: { publica: Deno.env.get("VAPID_PUBLIC_KEY"), privada: Deno.env.get("VAPID_PRIVATE_KEY"), assunto: Deno.env.get("VAPID_SUBJECT") },
+    lerBanco: async () => {
+      const { data, error } = await sb.rpc("fn_vapid_chaves");
+      if (error) throw new Error(`fn_vapid_chaves: ${error.message}`);
+      return linha(data);
+    },
+    salvarBanco: async (c) => {
+      const { data, error } = await sb.rpc("fn_vapid_salvar", { p_publica: c.publica, p_privada: c.privada, p_assunto: c.assunto });
+      if (error) throw new Error(`fn_vapid_salvar: ${error.message}`);
+      return linha(data);
+    },
+    log: (m) => console.log(m),
+  });
+  if (r?.origem === "gerada") await auditar("VAPID_GERADA", { alvo: "seguranca.vapid_chaves" });
+  return r?.chaves ?? null;
 }
 
 // ───────────── Leitura dos dados (somente leitura) ─────────────
@@ -197,14 +203,14 @@ Deno.serve(async (req) => {
 
     if (corpo.acao === "chave") {
       const c = await chavesVapid();
-      if (!c) return json(req, falha("Alertas ainda não configurados (faltam as chaves). Avise o administrador."), 503);
+      if (!c) return json(req, falha("Alertas indisponíveis no servidor agora. Avise o administrador."), 503);
       return json(req, { publica: c.publica });
     }
 
     if (corpo.teste === true || corpo.acao === "teste") {
       if (!(await consumirLimite(`alertas_teste:${s.user.id}`, 6, 3600))) return json(req, falha("Muitos testes seguidos. Aguarde um pouco."), 429);
       const c = await chavesVapid();
-      if (!c) return json(req, falha("Alertas ainda não configurados (faltam as chaves). Avise o administrador."), 503);
+      if (!c) return json(req, falha("Alertas indisponíveis no servidor agora. Avise o administrador."), 503);
       let q = sb.from("push_inscricoes").select("id, user_id, endpoint, p256dh, auth, prefs, falhas").eq("user_id", s.user.id);
       if (typeof corpo.inscricao_id === "string" && /^[0-9a-f-]{36}$/i.test(corpo.inscricao_id)) q = q.eq("id", corpo.inscricao_id);
       const insc = deve(await q, "push_inscricoes") as Inscricao[];

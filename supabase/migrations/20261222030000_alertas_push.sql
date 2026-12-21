@@ -79,9 +79,10 @@ create policy gos_somente_autorizados on public.alertas_enviados as restrictive 
 revoke all on public.alertas_enviados from anon, authenticated;   -- sem política permissiva: só service_role
 grant all on public.alertas_enviados to service_role;
 
--- ═══════════ 3. Chaves VAPID guardadas no servidor (opcional) ═══════════
--- Use SÓ se não puder criar os Secrets VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT.
--- O script scripts/gerar-chaves-vapid.mjs imprime o INSERT pronto (rodar no SQL Editor, nunca commitar).
+-- ═══════════ 3. Chaves VAPID guardadas no servidor ═══════════
+-- Sem Secrets VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY e sem linha aqui, a função `alertas` gera o par
+-- sozinha na primeira chamada e grava por fn_vapid_salvar: ninguém vê a chave privada.
+-- (Opcional: scripts/gerar-chaves-vapid.mjs gera um par à mão; nunca commitar a privada.)
 create table if not exists seguranca.vapid_chaves (
   id int primary key default 1 check (id = 1),
   publica text not null check (publica ~ '^[A-Za-z0-9_-]{86,88}$'),
@@ -97,6 +98,19 @@ returns table (publica text, privada text, assunto text) language sql stable sec
 $$;
 revoke all on function public.fn_vapid_chaves() from public, anon, authenticated;
 grant execute on function public.fn_vapid_chaves() to service_role;
+
+-- Grava o par gerado pela função SÓ se ainda não houver chave (duas execuções ao mesmo tempo:
+-- a primeira vence) e devolve a linha que ficou guardada, que é a que deve ser usada.
+create or replace function public.fn_vapid_salvar(p_publica text, p_privada text, p_assunto text)
+returns table (publica text, privada text, assunto text) language plpgsql volatile security definer set search_path = '' as $$
+begin
+  insert into seguranca.vapid_chaves (id, publica, privada, assunto)
+  values (1, p_publica, p_privada, p_assunto)
+  on conflict (id) do nothing;
+  return query select v.publica, v.privada, v.assunto from seguranca.vapid_chaves v where v.id = 1;
+end $$;
+revoke all on function public.fn_vapid_salvar(text, text, text) from public, anon, authenticated;
+grant execute on function public.fn_vapid_salvar(text, text, text) to service_role;
 
 -- ═══════════ 4. Código da rotina (fica só no banco) ═══════════
 insert into public.configuracoes (chave, valor, descricao)

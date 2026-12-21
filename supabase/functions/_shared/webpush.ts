@@ -38,6 +38,9 @@ const buf = (u: Uint8Array): ArrayBuffer => u.slice().buffer as ArrayBuffer;
 
 export type ChavesVapid = { publica: string; privada: string; assunto: string };
 
+/** Contato do VAPID: mailto:email ou https://site. */
+export const assuntoValido = (s: string | undefined | null): boolean => !!s && /^(mailto:[^@\s]+@[^@\s]+|https:\/\/\S+)$/.test(s);
+
 /** Confere o formato das chaves (sem ir à rede). Devolve a mensagem do problema ou null. */
 export function validarChaves(c: Partial<ChavesVapid>): string | null {
   try {
@@ -46,7 +49,7 @@ export function validarChaves(c: Partial<ChavesVapid>): string | null {
   } catch {
     return "Chave VAPID com caracteres inválidos.";
   }
-  if (!c.assunto || !/^(mailto:[^@\s]+@[^@\s]+|https:\/\/\S+)$/.test(c.assunto)) return "VAPID_SUBJECT precisa ser mailto:email ou https://site.";
+  if (!assuntoValido(c.assunto)) return "VAPID_SUBJECT precisa ser mailto:email ou https://site.";
   return null;
 }
 
