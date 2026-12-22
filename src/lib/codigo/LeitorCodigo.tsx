@@ -28,13 +28,18 @@ type Props = {
   aoAchar: (a: Achado) => string | { ok: string } | void
   ativo?: boolean
   dica?: string
+  /**
+   * Janela (ms) em que o MESMO código lido pelo leitor USB/Bluetooth é ignorado (padrão 1500).
+   * Telas que contam por bipe (Entrada rápida) usam um valor baixo: bipar 3 vezes = 3 embalagens.
+   */
+  repeticaoTecladoMs?: number
 }
 
 type Aviso = { tom: 'ok' | 'warn' | 'red'; texto: string }
 
 const fmtFator = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 
-export function LeitorCodigo({ itens, aoAchar, ativo = true, dica }: Props) {
+export function LeitorCodigo({ itens, aoAchar, ativo = true, dica, repeticaoTecladoMs = 1500 }: Props) {
   const st = useAsync(carregarCodigos, [])
   const [extra, setExtra] = useState<CodigoInsumo[]>([])
   const [camera, setCamera] = useState(false)
@@ -42,6 +47,7 @@ export function LeitorCodigo({ itens, aoAchar, ativo = true, dica }: Props) {
   const [aviso, setAviso] = useState<Aviso>()
   const [manual, setManual] = useState('')
   const filtro = useRef(criarFiltroRepeticao(1500))
+  const filtroTeclado = useRef(criarFiltroRepeticao(repeticaoTecladoMs))
   const timerAviso = useRef(0)
 
   const indice: IndiceCodigos | null = useMemo(() => {
@@ -69,7 +75,7 @@ export function LeitorCodigo({ itens, aoAchar, ativo = true, dica }: Props) {
 
   const ler = (bruto: string, fonte: 'teclado' | 'camera' | 'manual') => {
     const t = performance.now()
-    if (fonte !== 'manual' && !filtro.current(bruto.trim(), t)) return
+    if (fonte !== 'manual' && !(fonte === 'teclado' ? filtroTeclado : filtro).current(bruto.trim(), t)) return
     if (!indice) { avisar({ tom: 'warn', texto: st.error ? 'Não deu para carregar os códigos. Atualize a página.' : 'Ainda carregando os códigos… bipe de novo em instantes.' }); return }
     const r = avaliarLeitura(indice, bruto)
     if (r.tipo === 'erro') { if (fonte !== 'teclado') avisarLeitura(false); avisar({ tom: 'red', texto: `${r.motivo} (${r.codigo})` }); return }

@@ -1074,6 +1074,53 @@ export type Database = {
         }
         Relationships: []
       }
+      entradas_rapidas: {
+        Row: {
+          criada_em: string
+          criada_por_usuario: string | null
+          fornecedor: string | null
+          fornecedor_id: string | null
+          id: string
+          itens: number
+          itens_sem_valor: number
+          observacao: string | null
+          responsavel: string | null
+          valor_total: number
+        }
+        Insert: {
+          criada_em?: string
+          criada_por_usuario?: string | null
+          fornecedor?: string | null
+          fornecedor_id?: string | null
+          id: string
+          itens?: number
+          itens_sem_valor?: number
+          observacao?: string | null
+          responsavel?: string | null
+          valor_total?: number
+        }
+        Update: {
+          criada_em?: string
+          criada_por_usuario?: string | null
+          fornecedor?: string | null
+          fornecedor_id?: string | null
+          id?: string
+          itens?: number
+          itens_sem_valor?: number
+          observacao?: string | null
+          responsavel?: string | null
+          valor_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entradas_rapidas_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "fornecedores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entregas: {
         Row: {
           ajuste_manual: boolean
@@ -5957,6 +6004,17 @@ export type Database = {
           p_sessao: string
         }
         Returns: number
+      }
+      fn_entrada_rapida: {
+        Args: {
+          p_fornecedor?: string
+          p_fornecedor_id?: string
+          p_itens: Json
+          p_lote: string
+          p_observacao?: string
+          p_responsavel?: string
+        }
+        Returns: Json
       }
       fn_entregadores: {
         Args: Record<PropertyKey, never>

@@ -65,3 +65,25 @@
   .est-tabela td.est-acoes-td { grid-column: 1 / -1; padding-top: 6px; }
   .est-acoes { justify-content: flex-start; }
 }
+
+/* Entrada rápida */
+.er-opcoes { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 6px; }
+.er-opcoes button { width: 100%; min-height: 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; text-align: left; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); cursor: pointer; }
+.er-opcoes small { color: var(--mute); font-size: 12px; }
+.er-linhas { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.er-linhas > li { padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: var(--radius); background: var(--panel); }
+.er-linhas > li.er-alerta { border-left-color: var(--warn); }
+.er-linhas > li.er-erro { border-left-color: var(--red); }
+.er-topo { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+.er-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px 12px; }
+.er-modo { min-height: 34px; margin-bottom: 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); color: var(--ink); font-size: 13px; padding: 0 6px; }
+.er-msg { margin: 6px 0 0; font-size: 13px; color: var(--mute); }
+.er-msg.red { color: var(--red); font-weight: 600; }
+.er-aviso-txt { color: var(--warn); font-weight: 600; }
+.er-rodape { align-items: center; }
+.er-rodape .er-totais { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.er-totais span { font-size: 12px; color: var(--mute); }
+.er-conf { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.er-conf li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+/* Deixa o botão "Dar entrada" acima do botão flutuante de suporte no celular */
+@media (max-width: 640px) { .er-rodape { padding-bottom: 64px; } }

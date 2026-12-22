@@ -2,6 +2,7 @@ import type { AppModule } from '../../app/types'
 import './estoque.css'
 import Saldo from './Saldo'
 import Contagem from './Contagem'
+import EntradaRapida from './EntradaRapida'
 import Perdas from './Perdas'
 import CmvReal from './CmvReal'
 import Parados from './Parados'
@@ -14,6 +15,7 @@ const mod: AppModule = {
   routes: [
     { path: 'estoque/saldo', label: 'Saldo de estoque', element: <Saldo /> },
     { path: 'estoque/contagem', label: 'Contagem', element: <Contagem /> },
+    { path: 'estoque/entrada', label: 'Entrada rápida', element: <EntradaRapida /> },
     { path: 'estoque/perdas', label: 'Perdas e desperdício', element: <Perdas /> },
     { path: 'estoque/cmv-real', label: 'CMV real x teórico', element: <CmvReal /> },
     { path: 'estoque/parados', label: 'Giro e parados', element: <Parados /> },

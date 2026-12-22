@@ -49,14 +49,7 @@ export function qtdUso(q: number | null | undefined, unidade: string) {
 
 export const dias = (d: number | null) => (d == null ? '—' : d >= 99 ? '99+ dias' : `${number(Math.floor(d * 10) / 10)} ${d >= 1 && d < 2 ? 'dia' : 'dias'}`)
 
-/** Converte texto digitado ("2,5", "2.5", "") em número. "" → null. NaN quando inválido. */
-export function lerNumero(t: string): number | null {
-  const s = t.trim().replace(/\s/g, '')
-  if (!s) return null
-  const norm = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s
-  const v = Number(norm)
-  return Number.isFinite(v) ? v : NaN
-}
+export { lerNumero } from './regras'
 
 // Nome de quem está na cozinha: mesmo lembrete do módulo Operação (preferência que sobrevive ao sair).
 const CHAVE_RESP = 'gos-operacao-responsavel'

@@ -9,6 +9,7 @@ import { addDays, today } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import { must } from '../../lib/useAsync'
 import { criarDemoEstoque, type DemoEstoque } from './demo'
+import { custoMedio } from './entrada'
 import { divergencia, explodirProduto } from './regras'
 import type {
   BaseEstoque, Categoria, Contagem, ItemContagem, ItemEstoque, LinhaFicha, MotivoPerda, Movimento, Perda, ProdutoSimples, StatusContagem, TipoMov,
@@ -331,6 +332,95 @@ export async function estornarPerda(id: string, motivo: string): Promise<void> {
   }
   const { error } = await supabase.rpc('fn_estornar_perda', { p_perda: id, p_motivo: motivo })
   if (error) throw new Error(traduzir(error.message))
+}
+
+// ───────────── Entrada rápida (sem nota fiscal) ─────────────
+// Precisa da migração 20261222060000 (tabela entradas_rapidas + fn_entrada_rapida). Sem ela, a tela avisa.
+
+export type FornecedorSimples = { id: string; nome: string }
+export type EntradaFeita = {
+  id: string; em: string; fornecedor: string | null; observacao: string | null; responsavel: string | null
+  itens: number; itensSemValor: number; valor: number
+}
+export type BaseEntrada = { disponivel: boolean; fornecedores: FornecedorSimples[]; recentes: EntradaFeita[] }
+
+const FORN_DEMO: FornecedorSimples[] = [
+  { id: 'df-atacado', nome: 'Atacado Bom Preço (exemplo)' },
+  { id: 'df-mercado', nome: 'Mercado da Esquina (exemplo)' },
+  { id: 'df-hortifruti', nome: 'Hortifrúti Central (exemplo)' },
+]
+const entradasDemo: EntradaFeita[] = []
+const lotesDemo = new Set<string>()
+
+export async function carregarEntradaRapida(): Promise<BaseEntrada> {
+  if (isDemo()) return { disponivel: true, fornecedores: FORN_DEMO, recentes: entradasDemo.map((e) => ({ ...e })) }
+  const [forn, ent] = await Promise.all([
+    supabase.from('fornecedores').select('id, nome, ativo').order('nome').limit(2000),
+    supabase.from('entradas_rapidas').select('id, criada_em, fornecedor, observacao, responsavel, itens, itens_sem_valor, valor_total')
+      .order('criada_em', { ascending: false }).limit(15),
+  ])
+  const fornecedores = must(forn).filter((f) => f.ativo !== false).map((f) => ({ id: f.id, nome: f.nome }))
+  if (faltaTabela(ent.error)) return { disponivel: false, fornecedores, recentes: [] }
+  return {
+    disponivel: true, fornecedores,
+    recentes: must(ent).map((e) => ({
+      id: e.id, em: e.criada_em, fornecedor: e.fornecedor, observacao: e.observacao, responsavel: e.responsavel,
+      itens: e.itens, itensSemValor: e.itens_sem_valor, valor: Number(e.valor_total),
+    })),
+  }
+}
+
+export type NovaEntrada = {
+  lote: string
+  itens: { insumo_id: string; quantidade: number; valor_total: number | null }[]
+  fornecedorId: string | null
+  fornecedor: string
+  observacao: string
+  responsavel: string
+}
+export type ResultadoEntrada = { repetida: boolean; itens: number; itensSemValor: number; valor: number }
+
+export class EntradaIndisponivel extends Error {}
+
+export async function darEntradaRapida(e: NovaEntrada): Promise<ResultadoEntrada> {
+  if (!e.itens.length) throw new Error('Nenhum item para dar entrada.')
+  if (isDemo()) {
+    if (lotesDemo.has(e.lote)) {
+      const ant = entradasDemo.find((x) => x.id === e.lote)!
+      return { repetida: true, itens: ant.itens, itensSemValor: ant.itensSemValor, valor: ant.valor }
+    }
+    const d = demo()
+    const agora = new Date().toISOString()
+    let total = 0, sem = 0
+    for (const it of e.itens) {
+      if (!(it.quantidade > 0)) throw new Error('Quantidade inválida.')
+      const ins = d.itens.find((i) => i.id === it.insumo_id)
+      if (!ins) throw new Error('Insumo não encontrado.')
+      const valor = it.valor_total && it.valor_total > 0 ? it.valor_total : null
+      const novo = custoMedio(ins, it.quantidade, valor)
+      ins.saldo = (ins.saldo ?? 0) + it.quantidade
+      if (novo != null) ins.custoUso = novo
+      const vu = valor != null ? valor / (it.quantidade * (ins.fator ?? 1)) : null
+      d.movimentos.push({ insumoId: ins.id, tipo: 'entrada', quantidade: it.quantidade, valor, custoMomento: vu ?? ins.custoUso, referenciaTipo: 'entrada_rapida', em: agora })
+      if (valor == null) sem++; else total += valor
+    }
+    lotesDemo.add(e.lote)
+    const feita: EntradaFeita = {
+      id: e.lote, em: agora, fornecedor: e.fornecedor.trim() || null, observacao: e.observacao.trim() || null, responsavel: e.responsavel.trim() || null,
+      itens: e.itens.length, itensSemValor: sem, valor: Math.round(total * 100) / 100,
+    }
+    entradasDemo.unshift(feita)
+    return { repetida: false, itens: feita.itens, itensSemValor: sem, valor: feita.valor }
+  }
+  const { data, error } = await supabase.rpc('fn_entrada_rapida', {
+    p_lote: e.lote, p_itens: e.itens,
+    p_fornecedor: e.fornecedor.trim() || undefined, p_fornecedor_id: e.fornecedorId ?? undefined,
+    p_observacao: e.observacao.trim() || undefined, p_responsavel: e.responsavel.trim() || undefined,
+  })
+  if (faltaFuncao(error)) throw new EntradaIndisponivel('O banco ainda não tem a entrada rápida (falta aplicar a migração 20261222060000). Nada foi lançado.')
+  if (error) throw new Error(traduzir(error.message))
+  const r = data as { repetida: boolean; itens: number; itens_sem_valor: number; valor_total: number }
+  return { repetida: !!r.repetida, itens: r.itens, itensSemValor: r.itens_sem_valor, valor: Number(r.valor_total) }
 }
 
 // ───────────── Mensagens ─────────────
