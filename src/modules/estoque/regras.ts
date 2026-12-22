@@ -302,3 +302,12 @@ export function arred(v: number, casas = 2): number {
   const f = 10 ** casas
   return Math.round(v * f) / f
 }
+
+/** Converte texto digitado ("2,5", "2.5", "") em número. "" → null. NaN quando inválido. */
+export function lerNumero(t: string): number | null {
+  const s = t.trim().replace(/\s/g, '')
+  if (!s) return null
+  const norm = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s
+  const v = Number(norm)
+  return Number.isFinite(v) ? v : NaN
+}
