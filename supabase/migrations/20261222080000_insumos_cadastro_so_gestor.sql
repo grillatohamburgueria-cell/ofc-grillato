@@ -1,4 +1,4 @@
--- NÃO APLICADA. Revisar antes de rodar.
+-- Aplicada em 22/12/2026.
 -- Cadastro de insumos só por gestor.
 --
 -- Situação verificada em produção (pg_policies, 22/12/2026): a tabela insumos tem só
