@@ -13,6 +13,7 @@ import {
   type Colaborador, type Escala, type StatusEscala, type Turno,
 } from './tipos'
 import { Modal, Pessoa, lerNumero, mostrarNumero, useLocal } from './ui'
+import { DiaristaRapida } from './DiaristaRapida'
 import './equipe.css'
 
 /** Pessoas necessárias por padrão (editável na tela; fica salvo neste navegador). 0 = segunda. */
@@ -29,7 +30,9 @@ export default function Calendario() {
   const [ref, setRef] = useState(hoje)
   const [editando, setEditando] = useState<Editando>(null)
   const [diaAberto, setDiaAberto] = useState<string | null>(null)
-  const [painel, setPainel] = useState<'padrao' | 'necessidade' | null>(null)
+  const [painel, setPainel] = useState<'padrao' | 'necessidade' | 'diarista' | null>(null)
+  /** Pessoas cadastradas agora há pouco (aparecem já, antes da lista recarregar). */
+  const [recemCriados, setRecemCriados] = useState<Colaborador[]>([])
   const [msg, setMsg] = useState<{ tom: 'ok' | 'red' | 'info'; texto: string } | null>(null)
   const [necessidade, setNecessidade] = useLocal<Necessidade>(demo ? 'gos-equipe-necessidade-demo' : 'gos-equipe-necessidade-v1', NECESSIDADE_PADRAO)
 
@@ -37,7 +40,14 @@ export default function Calendario() {
   const grade = useMemo(() => gradeMes(ref), [ref])
   const [ini, fim] = modo === 'semana' ? [addDays(semana[0], -7), semana[6]] : [grade[0][0].data, grade.at(-1)!.at(-1)!.data]
 
-  const colabs = useAsync(listarColaboradores, [])
+  const colabsCarregados = useAsync(listarColaboradores, [])
+  const colabs = useMemo(() => {
+    const d = colabsCarregados.data
+    if (!d) return colabsCarregados
+    const faltam = recemCriados.filter((n) => !d.some((c) => c.id === n.id))
+    return { ...colabsCarregados, data: faltam.length ? [...d, ...faltam] : d }
+  }, [colabsCarregados, recemCriados])
+  const novaPessoa = (c: Colaborador) => { setRecemCriados((l) => [...l.filter((x) => x.id !== c.id), c]); colabsCarregados.reload() }
   const escala = useAsync(() => listarEscala(ini, fim), [ini, fim])
   const [otim, setOtim] = useState<Record<string, StatusEscala>>({})
   useEffect(() => setOtim({}), [escala.data])
@@ -117,6 +127,7 @@ export default function Calendario() {
         title="Calendário da equipe"
         sub="Quem trabalha em cada dia e turno. Toque no turno para marcar presença (previsto → presente → falta → folga); no lápis para editar."
         actions={<>
+          <button className="btn" onClick={() => setPainel('diarista')} disabled={!colabs.data}>+ Diarista</button>
           <button className="btn ghost" onClick={() => setPainel('padrao')}>Escala padrão</button>
           <button className="btn ghost" onClick={() => setPainel('necessidade')}>Pessoas necessárias</button>
         </>}
@@ -248,8 +259,18 @@ export default function Calendario() {
       )}
 
       {editando && colabs.data && (
-        <EditorTurno inicial={editando.turno} colabs={colabs.data} onClose={() => setEditando(null)}
+        <EditorTurno inicial={editando.turno} colabs={colabs.data} onNovaPessoa={novaPessoa} onClose={() => setEditando(null)}
           onSalvo={(t) => { setEditando(null); avisar('ok', t); escala.reload() }} />
+      )}
+      {painel === 'diarista' && colabs.data && (
+        <DiaristaRapida colabs={colabs.data} onClose={() => setPainel(null)}
+          onSalvo={(c, texto) => {
+            novaPessoa(c)
+            setPainel(null)
+            avisar('ok', `${texto} Agora escolha o dia e o turno.`)
+            // Já abre o turno da pessoa: hoje, se estiver na tela; senão o primeiro dia visível.
+            setEditando({ turno: { colaborador_id: c.id, data: visiveis.includes(hoje) ? hoje : (modo === 'semana' ? semana[0] : ref) } })
+          }} />
       )}
       {painel === 'padrao' && colabs.data && (
         <EscalaPadrao colabs={colabs.data.filter((c) => c.ativo)} semanaIni={semana[0]} onClose={() => setPainel(null)}
@@ -286,9 +307,11 @@ export default function Calendario() {
   )
 }
 
-function EditorTurno({ inicial, colabs, onClose, onSalvo }: {
-  inicial: Partial<Escala> & { colaborador_id: string; data: string }; colabs: Colaborador[]; onClose: () => void; onSalvo: (msg: string) => void
+function EditorTurno({ inicial, colabs, onNovaPessoa, onClose, onSalvo }: {
+  inicial: Partial<Escala> & { colaborador_id: string; data: string }; colabs: Colaborador[]
+  onNovaPessoa: (c: Colaborador) => void; onClose: () => void; onSalvo: (msg: string) => void
 }) {
+  const [novaDiarista, setNovaDiarista] = useState(false)
   const novo = !inicial.id
   const turnoIni: Turno = inicial.turno ?? 'noite'
   const [f, setF] = useState({
@@ -336,11 +359,14 @@ function EditorTurno({ inicial, colabs, onClose, onSalvo }: {
       {inicial.pagamento_id && <Notice>Este turno já entrou num pagamento gerado. Mudar aqui não altera o valor desse pagamento.</Notice>}
       {erro && <Notice tone="red">{erro}</Notice>}
       <div className="eq-form">
-        <label className="field">Pessoa
-          <select value={f.colaborador_id} onChange={(e) => set('colaborador_id', e.target.value)}>
-            {colabs.filter((x) => x.ativo || x.id === f.colaborador_id).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
-          </select>
-        </label>
+        <div className="eq-turno-pessoa">
+          <label className="field">Pessoa
+            <select value={f.colaborador_id} onChange={(e) => set('colaborador_id', e.target.value)}>
+              {colabs.filter((x) => x.ativo || x.id === f.colaborador_id).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+            </select>
+          </label>
+          {novo && <button type="button" className="btn ghost" onClick={() => setNovaDiarista(true)}>+ Nova diarista</button>}
+        </div>
         <label className="field">Data<input type="date" value={f.data} onChange={(e) => e.target.value && set('data', e.target.value)} /></label>
         <label className="field">Turno
           <select value={f.turno} onChange={(e) => mudarTurno(e.target.value as Turno)}>
@@ -360,6 +386,10 @@ function EditorTurno({ inicial, colabs, onClose, onSalvo }: {
         </label>
         <label className="field eq-span">Observação<input value={f.observacao} onChange={(e) => set('observacao', e.target.value)} placeholder="Ex.: troca com outra pessoa, chegou atrasado…" /></label>
       </div>
+      {novaDiarista && (
+        <DiaristaRapida colabs={colabs} onClose={() => setNovaDiarista(false)}
+          onSalvo={(c) => { onNovaPessoa(c); set('colaborador_id', c.id); setNovaDiarista(false) }} />
+      )}
     </Modal>
   )
 }

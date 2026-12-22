@@ -94,7 +94,7 @@ const CAMPOS: Record<string, string> = {
   preco_venda: 'preço de venda', preco_direto: 'preço no app próprio', preco_ifood: 'preço no iFood', acao_preco: 'ação de preço',
   custo_unitario: 'custo', estoque_minimo: 'estoque mínimo', estoque_atual: 'estoque', unidade_compra: 'unidade de compra',
   unidade_uso: 'unidade de uso', fator_conversao: 'fator de conversão', ativo: 'ativo', funcao: 'função', vinculo: 'vínculo',
-  valor_diaria: 'diária', salario_mensal: 'salário mensal', dia_pagamento: 'dia de pagamento', pagamento_frequencia: 'frequência de pagamento',
+  valor_diaria: 'diária', salario_mensal: 'salário mensal', dia_pagamento: 'dia de pagamento', dia_semana_pagamento: 'dia da semana do pagamento', pagamento_frequencia: 'frequência de pagamento',
   chave_pix: 'chave Pix', telefone: 'telefone', cor: 'cor', data: 'data', turno: 'turno', hora_inicio: 'início', hora_fim: 'fim',
   periodo_ini: 'início do período', periodo_fim: 'fim do período', data_prevista: 'data prevista', conta_a_pagar_id: 'conta a pagar',
   padrao: 'texto procurado', sentido: 'entrada/saída', confirmado: 'confirmado', origem_classificacao: 'como foi classificado',

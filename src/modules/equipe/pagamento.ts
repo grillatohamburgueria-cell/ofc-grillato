@@ -134,10 +134,23 @@ function diaNoMes(data: string, dia: number): string {
 }
 
 /**
- * Data prevista do pagamento. Com dia de pagamento cadastrado: a próxima ocorrência desse dia depois do fim
- * do período (salário de dezembro com dia 5 → 5 de janeiro). Sem dia: o dia seguinte ao fim do período.
+ * Data prevista do pagamento.
+ * - Semanal com dia da semana cadastrado: o próximo desse dia da semana DEPOIS do fim do período
+ *   (semana de segunda a domingo, pagamento na terça → a terça seguinte; nunca no próprio último dia).
+ * - Com dia de pagamento (dia do mês): a próxima ocorrência desse dia depois do fim do período
+ *   (salário de dezembro com dia 5 → 5 de janeiro).
+ * - Sem nenhum dos dois: o dia seguinte ao fim do período.
  */
-export function dataPrevista(c: Pick<Colaborador, 'dia_pagamento'>, periodoFim: string): string {
+export function dataPrevista(
+  c: Pick<Colaborador, 'dia_pagamento'> & Partial<Pick<Colaborador, 'pagamento_frequencia' | 'dia_semana_pagamento'>>,
+  periodoFim: string,
+): string {
+  const dow = c.dia_semana_pagamento
+  if (c.pagamento_frequencia === 'semanal' && dow != null && dow >= 0 && dow <= 6) {
+    const fimDow = parseYmd(periodoFim).getDay()
+    const faltam = ((dow - fimDow + 7) % 7) || 7
+    return addDays(periodoFim, faltam)
+  }
   if (!c.dia_pagamento) return addDays(periodoFim, 1)
   let d = diaNoMes(periodoFim, c.dia_pagamento)
   if (d <= periodoFim) {

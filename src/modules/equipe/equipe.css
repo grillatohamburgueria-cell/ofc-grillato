@@ -150,7 +150,7 @@
 
 /* ───── Janela (modal) ───── */
 .eq-overlay {
-  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
+  position: fixed; inset: 0; z-index: 1000; /* acima do botão flutuante do suporte (900), que cobria o Salvar no celular */ display: grid; place-items: center; padding: 16px;
   background: rgba(8, 10, 12, 0.5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
   animation: eq-fade .2s ease both;
 }
@@ -217,3 +217,11 @@
 .eq-nowrap { white-space: nowrap; }
 .eq-nowrap .eq-acoes { flex-wrap: nowrap; }
 .eq-pag-total.ref .num { font-size: 20px; color: var(--mute); }
+
+/* Diarista rápida / quem saiu */
+.eq-ajuda { font-size: 12px; color: var(--mute); }
+.eq-aviso-parados { margin: 0 0 8px; }
+.eq-ver-inativos { margin-top: 8px; }
+.eq-turno-pessoa { display: flex; gap: 8px; align-items: flex-end; }
+.eq-turno-pessoa .field { flex: 1; min-width: 0; }
+.eq-turno-pessoa .btn { min-height: 42px; white-space: nowrap; }

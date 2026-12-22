@@ -5,11 +5,12 @@ import {
 import {
   calcularPagamento, custoPrevisto, dataPrevista, fracaoDeMes, periodoPreset, pixDoColaborador, primeiroNome, situacao,
 } from './pagamento'
+import { mesmoNome, semTurnoRecente, sugestaoDiarista } from './diarista'
 import type { Colaborador, Escala, PagamentoEquipe } from './tipos'
 
 // Dados inventados para teste.
 const colab = (o: Partial<Colaborador>): Colaborador => ({
-  id: 'c1', nome: 'Fulano Teste', funcao: null, vinculo: 'diarista', valor_diaria: 70, salario_mensal: null, dia_pagamento: null,
+  id: 'c1', nome: 'Fulano Teste', funcao: null, vinculo: 'diarista', valor_diaria: 70, salario_mensal: null, dia_pagamento: null, dia_semana_pagamento: null,
   pagamento_frequencia: 'semanal', chave_pix: null, telefone: null, cor: '#123456', ativo: true, observacoes: null, ...o,
 })
 let n = 0
@@ -140,6 +141,25 @@ describe('pagamento', () => {
     expect(dataPrevista({ dia_pagamento: 31 }, '2027-01-31')).toBe('2027-02-28')
     expect(dataPrevista({ dia_pagamento: null }, '2026-12-20')).toBe('2026-12-21')
   })
+  it('data prevista semanal com dia da semana (0 = domingo … 6 = sábado)', () => {
+    const sem = (dow: number | null, dia: number | null = null) => ({ pagamento_frequencia: 'semanal' as const, dia_semana_pagamento: dow, dia_pagamento: dia })
+    // Semana seg 14 a dom 20/12/2026, paga na terça → terça 22.
+    expect(dataPrevista(sem(2), '2026-12-20')).toBe('2026-12-22')
+    // Pagamento na segunda → segunda 21; no domingo → o domingo seguinte (nunca no próprio último dia).
+    expect(dataPrevista(sem(1), '2026-12-20')).toBe('2026-12-21')
+    expect(dataPrevista(sem(0), '2026-12-20')).toBe('2026-12-27')
+    // Período que termina no meio da semana (quarta 16) com pagamento na terça → terça 22.
+    expect(dataPrevista(sem(2), '2026-12-16')).toBe('2026-12-22')
+    // Virada de ano.
+    expect(dataPrevista(sem(5), '2026-12-31')).toBe('2027-01-01')
+    // Sem dia da semana: comportamento antigo (dia do mês, senão dia seguinte).
+    expect(dataPrevista(sem(null), '2026-12-20')).toBe('2026-12-21')
+    expect(dataPrevista(sem(null, 5), '2026-12-20')).toBe('2027-01-05')
+    // Dia da semana só vale para quem recebe por semana.
+    expect(dataPrevista({ pagamento_frequencia: 'mensal', dia_semana_pagamento: 2, dia_pagamento: 5 }, '2026-12-31')).toBe('2027-01-05')
+    // Com dia da semana, o dia do mês antigo é ignorado.
+    expect(dataPrevista(sem(2, 5), '2026-12-20')).toBe('2026-12-22')
+  })
   it('situação: baixa automática pelo extrato ou pela conta vinculada', () => {
     expect(situacao(pag({}), hoje)).toBe('atrasado')
     expect(situacao(pag({ data_prevista: '2026-12-21' }), hoje)).toBe('aberto')
@@ -179,5 +199,35 @@ describe('extrato', () => {
     expect(pixDoColaborador('João Teste', movs).map((m) => m.id)).toEqual(['1'])
     expect(primeiroNome('Diarista')).toBeNull()
     expect(pixDoColaborador('Diarista', movs)).toEqual([])
+  })
+})
+
+describe('diarista rápida', () => {
+  const lista = [
+    colab({ id: 'a', nome: 'Ana Teste', valor_diaria: 70, dia_semana_pagamento: 2 }),
+    colab({ id: 'b', nome: 'Bruno Teste', valor_diaria: 70, dia_semana_pagamento: 2 }),
+    colab({ id: 'c', nome: 'Caio Teste', valor_diaria: 80, dia_semana_pagamento: 5 }),
+    colab({ id: 'd', nome: 'Duda Teste', valor_diaria: 90, ativo: false, dia_semana_pagamento: 1 }),
+    colab({ id: 'm', nome: 'Mara Teste', vinculo: 'mensal', valor_diaria: null, salario_mensal: 1500, pagamento_frequencia: 'mensal' }),
+  ]
+  it('sugere a diária e o dia da semana mais comuns entre os ativos', () => {
+    expect(sugestaoDiarista(lista, null)).toEqual({ valor_diaria: 70, dia_semana_pagamento: 2 })
+  })
+  it('a diária guardada no aparelho tem preferência', () => {
+    expect(sugestaoDiarista(lista, 75).valor_diaria).toBe(75)
+  })
+  it('sem ativos, usa os inativos; sem ninguém, deixa vazio', () => {
+    expect(sugestaoDiarista([lista[3]], null)).toEqual({ valor_diaria: 90, dia_semana_pagamento: 1 })
+    expect(sugestaoDiarista([], null)).toEqual({ valor_diaria: null, dia_semana_pagamento: null })
+  })
+  it('acha nome repetido sem ligar para acento e maiúscula', () => {
+    expect(mesmoNome(lista, '  duda   teste ')?.id).toBe('d')
+    expect(mesmoNome(lista, 'Dúda Teste')?.id).toBe('d')
+    expect(mesmoNome(lista, 'Outra Pessoa')).toBeNull()
+    expect(mesmoNome(lista, '   ')).toBeNull()
+  })
+  it('aponta quem recebe por dia e não tem turno recente (ignora mensalista e inativo)', () => {
+    const r = semTurnoRecente(lista, [{ colaborador_id: 'a' }, { colaborador_id: 'c' }])
+    expect([...r]).toEqual(['b'])
   })
 })

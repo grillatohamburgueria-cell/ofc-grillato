@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Colaborador } from './tipos'
 
+const pilha: object[] = []
+
 export function Modal({ titulo, sub, onClose, children, rodape, largo }: {
   titulo: string; sub?: ReactNode; onClose: () => void; children: ReactNode; rodape?: ReactNode; largo?: boolean
 }) {
@@ -10,12 +12,20 @@ export function Modal({ titulo, sub, onClose, children, rodape, largo }: {
   const fechar = useRef(onClose)
   fechar.current = onClose
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar.current() }
+    // Janela aberta por cima de outra (ex.: nova diarista dentro do turno): o Esc fecha só a de cima.
+    const eu = {}
+    pilha.push(eu)
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && pilha[pilha.length - 1] === eu) fechar.current() }
     document.addEventListener('keydown', esc)
     const antes = document.activeElement as HTMLElement | null
     ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.eq-x)')?.focus()
     document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = ''; antes?.focus?.() }
+    return () => {
+      document.removeEventListener('keydown', esc)
+      pilha.splice(pilha.indexOf(eu), 1)
+      if (!pilha.length) document.body.style.overflow = ''
+      antes?.focus?.()
+    }
   }, [])
   // Portal no <body>: ancestrais com transform/desfoque prenderiam a janela fixa dentro deles.
   return createPortal(

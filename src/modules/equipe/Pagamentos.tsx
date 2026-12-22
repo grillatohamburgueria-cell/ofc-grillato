@@ -10,7 +10,7 @@ import {
   calcularPagamento, custoPrevisto, dataPrevista, pagamentosNoPeriodo, periodoPreset, pixDoColaborador, primeiroNome, situacao,
   SITUACOES, TIPOS_PERIODO, type CalculoPagamento, type Periodo, type Situacao, type TipoPeriodo,
 } from './pagamento'
-import { FREQUENCIAS, VINCULOS, recebePorDia, type PagamentoEquipe } from './tipos'
+import { VINCULOS, recebePorDia, textoPagamento, type PagamentoEquipe } from './tipos'
 import { CopiarPix, Pessoa } from './ui'
 import './equipe.css'
 
@@ -214,7 +214,7 @@ function CartaoPagamento({ r, foraDoCiclo, jaGerados, onGerado, onErro }: { r: C
   return (
     <div className="card eq-pag" style={{ ['--c' as string]: c.cor ?? 'var(--mute)' }}>
       <header>
-        <Pessoa c={c} sub={`${c.funcao ? `${c.funcao} · ` : ''}${VINCULOS[c.vinculo]} · ${FREQUENCIAS[c.pagamento_frequencia]}`} />
+        <Pessoa c={c} sub={`${c.funcao ? `${c.funcao} · ` : ''}${VINCULOS[c.vinculo]} · ${textoPagamento(c)}`} />
       </header>
       <div className={`eq-pag-total ${foraDoCiclo ? 'ref' : ''}`}>
         <span className="num">{foraDoCiclo ? 'Recebe por mês' : money(r.total)}</span>

@@ -15,7 +15,7 @@ const avisarDemo = () => ouvintesDemo.forEach((f) => f())
 let seq = 0
 const novoId = () => `demo-n${++seq}-${Date.now()}`
 
-const COLS_COLAB = 'id, nome, funcao, vinculo, valor_diaria, salario_mensal, dia_pagamento, pagamento_frequencia, chave_pix, telefone, cor, ativo, observacoes'
+const COLS_COLAB = 'id, nome, funcao, vinculo, valor_diaria, salario_mensal, dia_pagamento, dia_semana_pagamento, pagamento_frequencia, chave_pix, telefone, cor, ativo, observacoes'
 const COLS_ESCALA = 'id, colaborador_id, data, turno, hora_inicio, hora_fim, status, valor, pagamento_id, observacao'
 const COLS_PAG = 'id, colaborador_id, periodo_ini, periodo_fim, valor, data_prevista, data_pagamento, status, conta_a_pagar_id, extrato_id, observacao'
 
@@ -23,23 +23,46 @@ const num = (v: unknown) => (v == null ? null : Number(v))
 
 // ───────────── Colaboradores ─────────────
 
+// Enquanto a migração 20261222070000_pagamento_dia_semana.sql não for aplicada, a coluna não existe:
+// a tela continua funcionando sem o dia da semana.
+const COLS_COLAB_ANTIGAS = COLS_COLAB.replace(' dia_semana_pagamento,', '')
+const semColuna = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === '42703' || e.code === 'PGRST204' || /dia_semana_pagamento/.test(e.message ?? ''))
+
 export async function listarColaboradores(): Promise<Colaborador[]> {
   if (isDemo()) return demo().colaboradores.map((c) => ({ ...c }))
-  const rows = must(await supabase.from('colaboradores').select(COLS_COLAB).order('ativo', { ascending: false }).order('nome'))
-  return rows.map((r) => ({ ...r, valor_diaria: num(r.valor_diaria), salario_mensal: num(r.salario_mensal) }) as Colaborador)
+  const consulta = (cols: string) => supabase.from('colaboradores').select(cols).order('ativo', { ascending: false }).order('nome')
+  let res = await consulta(COLS_COLAB)
+  if (semColuna(res.error)) res = await consulta(COLS_COLAB_ANTIGAS)
+  const rows = must(res) as unknown as Record<string, unknown>[]
+  return rows.map((r) => ({ dia_semana_pagamento: null, ...r, valor_diaria: num(r.valor_diaria), salario_mensal: num(r.salario_mensal) }) as Colaborador)
 }
 
 export type ColaboradorForm = Omit<Colaborador, 'id'> & { id?: string }
-export async function salvarColaborador(c: ColaboradorForm): Promise<void> {
+/** Grava e devolve o id (novo ou o mesmo). */
+export async function salvarColaborador(c: ColaboradorForm): Promise<string> {
   if (isDemo()) {
     const s = demo()
+    const id = c.id ?? novoId()
     if (c.id) s.colaboradores = s.colaboradores.map((x) => (x.id === c.id ? { ...x, ...c, id: x.id } : x))
-    else s.colaboradores.push({ ...c, id: novoId() })
-    return avisarDemo()
+    else s.colaboradores.push({ ...c, id })
+    avisarDemo()
+    return id
   }
   const { id, ...dados } = c
-  if (id) must(await supabase.from('colaboradores').update({ ...dados, updated_at: new Date().toISOString() }).eq('id', id).select('id'))
-  else must(await supabase.from('colaboradores').insert(dados).select('id'))
+  const gravar = (d: Partial<typeof dados>) => id
+    ? supabase.from('colaboradores').update({ ...d, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+    : supabase.from('colaboradores').insert(d as typeof dados).select('id')
+  let res = await gravar(dados)
+  if (semColuna(res.error)) {
+    if (dados.dia_semana_pagamento != null) {
+      throw new Error('O dia da semana do pagamento ainda não está liberado no banco (falta aplicar a atualização 20261222070000). Deixe em branco por enquanto.')
+    }
+    const { dia_semana_pagamento: _, ...resto } = dados
+    res = await gravar(resto)
+  }
+  const rows = must(res)
+  return id ?? rows[0]?.id ?? ''
 }
 
 // ───────────── Escala ─────────────

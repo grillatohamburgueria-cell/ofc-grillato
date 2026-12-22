@@ -502,6 +502,7 @@ export type Database = {
           cor: string | null
           created_at: string
           dia_pagamento: number | null
+          dia_semana_pagamento: number | null
           funcao: string | null
           id: string
           nome: string
@@ -520,6 +521,7 @@ export type Database = {
           cor?: string | null
           created_at?: string
           dia_pagamento?: number | null
+          dia_semana_pagamento?: number | null
           funcao?: string | null
           id?: string
           nome: string
@@ -537,6 +539,7 @@ export type Database = {
           cor?: string | null
           created_at?: string
           dia_pagamento?: number | null
+          dia_semana_pagamento?: number | null
           funcao?: string | null
           id?: string
           nome?: string

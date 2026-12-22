@@ -36,7 +36,22 @@ export const STATUS_ORDEM: StatusEscala[] = ['previsto', 'presente', 'falta', 'f
 /** Dias da semana começando na segunda (índice 0 = segunda). */
 export const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 export const DIAS_SEMANA_LONGO = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
+/** Dia da semana do pagamento como no banco (0 = domingo … 6 = sábado), em ordem de segunda a domingo para listas. */
+export const DOW_ORDEM = [1, 2, 3, 4, 5, 6, 0]
+export const NOME_DOW = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
+/** "toda terça", "todo sábado". */
+export const todoDia = (dow: number) => `${dow === 0 || dow === 6 ? 'todo' : 'toda'} ${NOME_DOW[dow].toLowerCase()}`
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** Cores do calendário (a nova pessoa recebe a primeira que ninguém ativo usa). */
+export const CORES = ['#e8251a', '#0b5cad', '#0f7b3c', '#8a4fd8', '#a35a00', '#d63384', '#0e8a8a', '#5c6670']
 
 /** Quem recebe por dia trabalhado (o resto recebe salário). */
 export const recebePorDia = (v: Vinculo) => v !== 'mensal'
+
+/** "Semanal, toda terça" / "Mensal, dia 5". */
+export function textoPagamento(c: Pick<Colaborador, 'pagamento_frequencia' | 'dia_pagamento' | 'dia_semana_pagamento'>): string {
+  const f = FREQUENCIAS[c.pagamento_frequencia]
+  if (c.pagamento_frequencia === 'semanal' && c.dia_semana_pagamento != null) return `${f}, ${todoDia(c.dia_semana_pagamento)}`
+  return c.dia_pagamento ? `${f}, dia ${c.dia_pagamento}` : f
+}

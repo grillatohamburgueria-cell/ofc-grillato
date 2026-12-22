@@ -6,15 +6,15 @@ import type { Colaborador, Escala, MovimentoPix, PagamentoEquipe, StatusEscala, 
 
 export type DemoStore = { colaboradores: Colaborador[]; escala: Escala[]; pagamentos: PagamentoEquipe[]; extrato: MovimentoPix[] }
 
-const base = { funcao: null, telefone: null, observacoes: null, ativo: true, chave_pix: null, valor_diaria: null, salario_mensal: null, dia_pagamento: null }
+const base = { funcao: null, telefone: null, observacoes: null, ativo: true, chave_pix: null, valor_diaria: null, salario_mensal: null, dia_pagamento: null, dia_semana_pagamento: null }
 
 export function criarDemo(): DemoStore {
   const hoje = today()
   const seg = inicioSemana(hoje)
   const colaboradores: Colaborador[] = [
     { ...base, id: 'demo-1', nome: 'Marcos Exemplo', funcao: 'Chapeiro', vinculo: 'mensal', salario_mensal: 1800, dia_pagamento: 5, pagamento_frequencia: 'mensal', cor: '#e8251a', chave_pix: 'marcos.exemplo@pix.demo', telefone: '(00) 90000-0001' },
-    { ...base, id: 'demo-2', nome: 'Bia Exemplo', funcao: 'Atendente', vinculo: 'diarista', valor_diaria: 70, pagamento_frequencia: 'semanal', cor: '#0b5cad', chave_pix: '000.000.000-00' },
-    { ...base, id: 'demo-3', nome: 'Téo Exemplo', funcao: 'Entregas', vinculo: 'motoboy', valor_diaria: 60, pagamento_frequencia: 'semanal', cor: '#0f7b3c', chave_pix: '(00) 90000-0003' },
+    { ...base, id: 'demo-2', nome: 'Bia Exemplo', funcao: 'Atendente', vinculo: 'diarista', valor_diaria: 70, pagamento_frequencia: 'semanal', dia_semana_pagamento: 2, cor: '#0b5cad', chave_pix: '000.000.000-00' },
+    { ...base, id: 'demo-3', nome: 'Téo Exemplo', funcao: 'Entregas', vinculo: 'motoboy', valor_diaria: 60, pagamento_frequencia: 'semanal', dia_semana_pagamento: 2, cor: '#0f7b3c', chave_pix: '(00) 90000-0003' },
     { ...base, id: 'demo-4', nome: 'Lu Exemplo', funcao: 'Montagem (sábado)', vinculo: 'freelancer', valor_diaria: 90, pagamento_frequencia: 'diario', cor: '#8a4fd8' },
     { ...base, id: 'demo-5', nome: 'Rui Exemplo', funcao: 'Ajudante (saiu)', vinculo: 'diarista', valor_diaria: 65, pagamento_frequencia: 'semanal', cor: '#a35a00', ativo: false },
   ]
