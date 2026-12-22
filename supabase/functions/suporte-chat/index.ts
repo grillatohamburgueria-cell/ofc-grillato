@@ -275,6 +275,8 @@ Deno.serve(async (req: Request) => {
         let fechado = false;
         const enviar = (ev: string, d: unknown) => { if (!fechado) { try { ctrl.enqueue(enc.encode(sse(ev, d))); } catch { fechado = true; } } };
         enviar("inicio", { conversa_id: cid });
+        // Mantém a conexão viva enquanto a IA pensa (alguns proxies cortam conexões paradas).
+        const batimento = setInterval(() => { if (!fechado) { try { ctrl.enqueue(enc.encode(": ping\n\n")); } catch { fechado = true; } } }, 8000);
         let texto = "";
         let voltaAtual = -1;
         const usadas = new Set<string>();
@@ -328,6 +330,7 @@ Deno.serve(async (req: Request) => {
           if (error) console.error("salvar resposta:", error.message);
           await sb.from("suporte_conversas").update({ updated_at: new Date().toISOString() }).eq("id", cid);
         }
+        clearInterval(batimento);
         enviar("fim", { tokens_entrada: r.tokensEntrada, tokens_saida: r.tokensSaida });
         if (!fechado) { try { ctrl.close(); } catch { /* já fechado */ } }
       },

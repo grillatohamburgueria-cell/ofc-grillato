@@ -30,7 +30,10 @@ import {
 } from "../gemini_formato.ts";
 
 /** Modelos "flash" (rápidos, com camada gratuita). Os "-latest" acompanham a versão estável mais nova. */
-export const MODELOS_PADRAO = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"];
+export const MODELOS_PADRAO = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"];
+/** Tempo máximo esperando o Google começar a responder, e sem receber nada no meio do fluxo. */
+const ESPERA_INICIO_MS = 20_000;
+const ESPERA_FLUXO_MS = 25_000;
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -62,12 +65,21 @@ export async function responderGemini(ctx: ContextoChat, chave: string, modeloEn
       let resp: Response | null = null;
       const opcoes = volta === 0 ? modelos : [modelo];
       for (const m of opcoes) {
-        const r = await fetch(`${BASE}/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": chave },
-          body: corpo,
-          signal: ctx.signal,
-        });
+        let r: Response;
+        try {
+          r = await fetch(`${BASE}/${encodeURIComponent(m)}:streamGenerateContent?alt=sse`, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": chave },
+            body: corpo,
+            signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(ESPERA_INICIO_MS)]),
+          });
+        } catch (e) {
+          if (ctx.signal.aborted) throw e;
+          console.error(`gemini (${m}) sem resposta em ${ESPERA_INICIO_MS / 1000}s`);
+          modelo = m;
+          if (m === opcoes[opcoes.length - 1]) throw new ErroGemini(504, "tempo esgotado");
+          continue;
+        }
         modelo = m;
         if (r.ok && r.body) { resp = r; break; }
         const erroCorpo = (await r.text()).slice(0, 600);
@@ -83,7 +95,11 @@ export async function responderGemini(ctx: ContextoChat, chave: string, modeloEn
       const leitor = resp.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
       for (;;) {
-        const { value, done } = await leitor.read();
+        let tempo: number | undefined;
+        const { value, done } = await Promise.race([
+          leitor.read(),
+          new Promise<never>((_, rej) => { tempo = setTimeout(() => rej(new ErroGemini(504, "fluxo parado")), ESPERA_FLUXO_MS); }),
+        ]).finally(() => clearTimeout(tempo));
         if (value) buffer += value;
         const { dados, resto } = lerSSEGemini(done ? buffer + "\n\n" : buffer);
         buffer = resto;

@@ -201,4 +201,4 @@ export function mensagemErroGemini(status: number, corpo: string): string {
 }
 
 /** Vale tentar o próximo modelo da lista? (modelo inexistente ou cota daquele modelo esgotada) */
-export const tentarOutroModelo = (status: number) => status === 404 || status === 429;
+export const tentarOutroModelo = (status: number) => status === 404 || status === 429 || status === 500 || status === 503 || status === 504;
