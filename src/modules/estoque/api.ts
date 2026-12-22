@@ -168,35 +168,50 @@ export async function cancelarContagem(sessaoId: string): Promise<void> {
 /** Resultado de gravação: `antigo` = banco sem a migração (gravou pelo caminho antigo). */
 export type ModoGravacao = 'novo' | 'antigo' | 'demo'
 
-/** Grava as quantidades contadas (unidade de compra). quantidade null = apagar a contagem do item. */
-export async function registrarContagem(sessaoId: string, itens: { insumoId: string; quantidade: number | null }[], responsavel: string): Promise<ModoGravacao> {
-  if (!itens.length) return isDemo() ? 'demo' : 'novo'
+/** Resultado de registrarContagem: `gravados` = itens que o banco gravou (null = não sabe, caminho antigo). */
+export type Gravacao = { modo: ModoGravacao; gravados: number | null }
+
+/**
+ * Grava as quantidades contadas (unidade de compra). quantidade null = apagar a contagem do item.
+ * Item que não estava na lista da contagem (insumo novo ou criado depois de abrir) entra ao gravar,
+ * se tiver quantidade (migração 20261222090000; sem ela o banco ignora e `gravados` sai menor).
+ */
+export async function registrarContagem(sessaoId: string, itens: { insumoId: string; quantidade: number | null }[], responsavel: string): Promise<Gravacao> {
+  if (!itens.length) return { modo: isDemo() ? 'demo' : 'novo', gravados: 0 }
   if (isDemo()) {
     const d = demo()
     const lista = d.itensContagem.get(sessaoId) ?? []
-    const saldo = new Map(d.itens.map((i) => [i.id, i.saldo ?? 0]))
+    if (!d.itensContagem.has(sessaoId)) d.itensContagem.set(sessaoId, lista)
+    const porId = new Map(d.itens.map((i) => [i.id, i]))
     const agora = new Date().toISOString()
+    let gravados = 0
     for (const it of itens) {
-      const alvo = lista.find((l) => l.insumoId === it.insumoId)
-      if (!alvo) continue
+      let alvo = lista.find((l) => l.insumoId === it.insumoId)
+      if (!alvo) {
+        const ins = porId.get(it.insumoId)
+        if (it.quantidade == null || !ins) continue
+        alvo = { insumoId: ins.id, teorico: ins.saldo ?? 0, contado: null, fator: ins.fator ?? 1, custo: ins.custoUso ?? 0, contadoEm: null, contadoPor: null }
+        lista.push(alvo)
+      }
       alvo.contado = it.quantidade
-      alvo.teorico = it.quantidade == null ? alvo.teorico : saldo.get(it.insumoId) ?? 0
+      alvo.teorico = it.quantidade == null ? alvo.teorico : porId.get(it.insumoId)?.saldo ?? 0
       alvo.contadoEm = it.quantidade == null ? null : agora
       alvo.contadoPor = it.quantidade == null ? null : responsavel.trim() || null
+      gravados++
     }
     const c = d.contagens.find((x) => x.id === sessaoId)
-    if (c) c.itensContados = lista.filter((l) => l.contado != null).length
-    return 'demo'
+    if (c) { c.itensContados = lista.filter((l) => l.contado != null).length; c.totalItens = lista.length }
+    return { modo: 'demo', gravados }
   }
-  const { error } = await supabase.rpc('fn_contagem_registrar', { p_sessao: sessaoId, p_itens: itens.map((i) => ({ insumo_id: i.insumoId, quantidade: i.quantidade })), p_responsavel: responsavel.trim() || undefined })
-  if (!error) return 'novo'
+  const { data, error } = await supabase.rpc('fn_contagem_registrar', { p_sessao: sessaoId, p_itens: itens.map((i) => ({ insumo_id: i.insumoId, quantidade: i.quantidade })), p_responsavel: responsavel.trim() || undefined })
+  if (!error) return { modo: 'novo', gravados: num(data) }
   if (!faltaFuncao(error)) throw new Error(traduzir(error.message))
 
   // Caminho antigo (sem a migração): grava direto, com o saldo do sistema deste momento.
   const sessao = must(await supabase.from('inventario_sessoes').select('status').eq('id', sessaoId).single() as unknown as Res<{ status: string }>)
   if (sessao.status !== 'aberta') throw new Error('Esta contagem já foi finalizada ou cancelada.')
   const ids = itens.map((i) => i.insumoId)
-  const ins = must(await supabase.from('insumos').select('id, estoque_atual, custo_unitario, fator_conversao').in('id', ids))
+  const ins = must(await supabase.from('insumos').select('id, estoque_atual, custo_unitario, fator_conversao, ativo').in('id', ids))
   const porId = new Map(ins.map((i) => [i.id, i]))
   const agora = new Date().toISOString()
   for (let k = 0; k < itens.length; k += 10) {
@@ -205,12 +220,16 @@ export async function registrarContagem(sessaoId: string, itens: { insumoId: str
       const dados = it.quantidade == null
         ? { qtd_contada: null, contado_em: null, contado_por: null }
         : { qtd_contada: it.quantidade, recontagem: null, contado_em: agora, contado_por: responsavel.trim() || null, estoque_teorico: num(i?.estoque_atual) ?? 0, custo_unitario: num(i?.custo_unitario) ?? 0, fator: num(i?.fator_conversao) || 1 }
-      must(await supabase.from('inventario_itens').update(dados).eq('sessao_id', sessaoId).eq('insumo_id', it.insumoId).select('id'))
+      const feitos = must(await supabase.from('inventario_itens').update(dados).eq('sessao_id', sessaoId).eq('insumo_id', it.insumoId).select('id'))
+      // Fora da lista da contagem: entra agora (só com quantidade e insumo ativo).
+      if (!feitos.length && it.quantidade != null && i && i.ativo !== false) {
+        must(await supabase.from('inventario_itens').insert({ ...dados, estoque_teorico: num(i.estoque_atual) ?? 0, sessao_id: sessaoId, insumo_id: it.insumoId }).select('id'))
+      }
     }))
   }
   const { count } = await supabase.from('inventario_itens').select('id', { count: 'exact', head: true }).eq('sessao_id', sessaoId).not('qtd_contada', 'is', null)
   if (count != null) await supabase.from('inventario_sessoes').update({ itens_contados: count }).eq('id', sessaoId)
-  return 'antigo'
+  return { modo: 'antigo', gravados: null }
 }
 
 export type Finalizacao = { itensContados: number; itensDivergentes: number; modo: ModoGravacao }

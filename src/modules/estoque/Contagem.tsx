@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHead, Source, Stat } from '../../ui/components'
 import { money, number } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { focarCampo, LeitorCodigo, type Achado } from '../../lib/codigo/LeitorCodigo'
+import { filtrarPorNome } from '../../lib/codigo/busca'
+import { useAuth } from '../../lib/auth'
+import InsumoForm from '../cmv/InsumoForm'
+import type { CadastroInsumo } from '../cmv/api'
 import {
-  abrirContagem, cancelarContagem, finalizarContagem, itensDaContagem, listarContagens, registrarContagem, type ModoGravacao,
+  abrirContagem, cancelarContagem, finalizarContagem, incluirInsumoDemo, itensDaContagem, listarContagens, registrarContagem, type ModoGravacao,
 } from './api'
 import { divergencia, resumoContagem } from './regras'
 import type { Contagem as TContagem, ItemContagem, ItemEstoque } from './tipos'
@@ -16,13 +20,13 @@ export default function Contagem() {
   const st = useAsync(listarContagens, [])
   const base = useBaseEstoque()
   const [quem, setQuem] = useState(lerResponsavel)
+  const itens = useMemo(() => new Map((base.data?.itens ?? []).map((i) => [i.id, i])), [base.data])
 
   if ((st.loading && !st.data) || (base.loading && !base.data)) return <Loading />
   if (st.error) return <ErrorBox error={st.error} />
   if (base.error) return <ErrorBox error={base.error} />
   if (!st.data || !base.data) return null
 
-  const itens = new Map(base.data.itens.map((i) => [i.id, i]))
   const aberta = st.data.find((c) => c.status === 'aberta')
   const recarregar = () => { st.reload(); base.reload() }
 
@@ -33,7 +37,7 @@ export default function Contagem() {
         <input value={quem} maxLength={40} onChange={(e) => setQuem(e.target.value)} onBlur={() => quem.trim() && gravarResponsavel(quem)} placeholder="Seu nome" />
       </label>
       {aberta
-        ? <Contando key={aberta.id} sessao={aberta} itens={itens} categorias={base.data.categorias} quem={quem} onFim={recarregar} />
+        ? <Contando key={aberta.id} sessao={aberta} itens={itens} categorias={base.data.categorias} quem={quem} onFim={recarregar} recarregarItens={base.reload} />
         : <Nova categorias={base.data.categorias} itens={base.data.itens} quem={quem} onAberta={recarregar} />}
       <Historico contagens={st.data.filter((c) => c.status !== 'aberta')} itens={itens} />
     </div>
@@ -83,7 +87,10 @@ function Nova({ categorias, itens, quem, onAberta }: { categorias: { id: string;
 
 // ───────────── Contando ─────────────
 
-function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContagem; itens: Map<string, ItemEstoque>; categorias: { id: string; nome: string }[]; quem: string; onFim: () => void }) {
+/** Linha "fora desta contagem": o insumo existe mas não estava na lista quando a contagem abriu. */
+const linhaFora = (insumoId: string): ItemContagem => ({ insumoId, teorico: 0, contado: null, fator: 1, custo: 0, contadoEm: null, contadoPor: null })
+
+function Contando({ sessao, itens, categorias, quem, onFim, recarregarItens }: { sessao: TContagem; itens: Map<string, ItemEstoque>; categorias: { id: string; nome: string }[]; quem: string; onFim: () => void; recarregarItens: () => void }) {
   const st = useAsync(() => itensDaContagem(sessao.id), [sessao.id])
   const [rasc, setRasc] = useState<Record<string, string>>({})
   const [busca, setBusca] = useState('')
@@ -98,6 +105,37 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
   const [somar, setSomar] = useState(() => { try { return localStorage.getItem('gos-contagem-somar') === '1' } catch { return false } })
   const pendentes = Object.keys(rasc).length
   const itensLeitor = useMemo(() => [...itens.values()].map((i) => ({ id: i.id, nome: i.nome, sub: i.categoria, unidade: i.unidadeCompra })), [itens])
+  const { role } = useAuth()
+  const podeCadastrar = role !== 'operador'
+  const [cadastrando, setCadastrando] = useState(false)
+  // Insumos que existem mas não estavam na lista quando a contagem abriu (achados na busca, no leitor ou cadastrados aqui).
+  const [fora, setFora] = useState<string[]>([])
+  const naSessao = useMemo(() => new Set((st.data ?? []).map((i) => i.insumoId)), [st.data])
+  // Insumo cadastrado aqui: só aparece quando a lista de insumos recarregar. Até lá fica na fila.
+  const criados = useRef(new Set<string>())
+  const fila = useRef<{ insumoId: string; fator: number | null }[]>([])
+  const somarNoRascunho = (insumoId: string, fator: number, contadoAntes: number | null) => setRasc((r) => {
+    const n = lerNumero(r[insumoId] ?? (contadoAntes == null ? '' : String(contadoAntes)))
+    const total = Math.round(((n == null || Number.isNaN(n) ? 0 : n) + fator) * 1000) / 1000
+    return { ...r, [insumoId]: String(total).replace('.', ',') }
+  })
+  useEffect(() => {
+    const prontos = fila.current.filter((p) => itens.has(p.insumoId))
+    if (!prontos.length) return
+    fila.current = fila.current.filter((p) => !itens.has(p.insumoId))
+    setFora((f) => [...f, ...prontos.map((p) => p.insumoId).filter((id) => !f.includes(id) && !naSessao.has(id))])
+    setBusca(''); setCat(''); setSoFaltam(false)
+    for (const p of prontos) if (p.fator != null && somar) somarNoRascunho(p.insumoId, p.fator, null)
+    focarCampo(`c-${prontos[prontos.length - 1].insumoId}`)
+  }, [itens]) // eslint-disable-line react-hooks/exhaustive-deps
+  const insumoCriado = (id: string, c: CadastroInsumo) => {
+    criados.current.add(id)
+    incluirInsumoDemo({ id, nome: c.nome, categoriaId: c.categoriaId, categoria: null, unidadeUso: c.unidadeUso, unidadeCompra: c.unidadeCompra, fator: c.fator, custoUso: c.custo, saldo: 0, minimo: c.estoqueMinimo })
+    recarregarItens()
+  }
+  const formNovo = (nome: string, fim: (id: string | null, c?: CadastroInsumo) => void) => (
+    <InsumoForm insumoId={null} nomeInicial={nome} insumos={[...itens.values()]} onFim={fim} />
+  )
 
   useEffect(() => {
     if (!pendentes) return
@@ -107,19 +145,24 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
   }, [pendentes])
 
   const lista = useMemo(() => {
-    const b = busca.trim().toLowerCase()
-    return (st.data ?? [])
-      .map((ic) => ({ ic, it: itens.get(ic.insumoId) }))
-      .filter(({ it }) => !b || (it?.nome ?? '').toLowerCase().includes(b))
+    const b = busca.trim()
+    const daSessao = (st.data ?? []).map((ic) => ({ ic, it: itens.get(ic.insumoId), foraDaLista: false }))
+    // Fora da lista: os já escolhidos e, com busca, qualquer insumo ativo com esse nome.
+    const extras = new Set([...fora, ...Object.keys(rasc)].filter((id) => !naSessao.has(id)))
+    if (b) for (const i of filtrarPorNome([...itens.values()], b, 30)) if (!naSessao.has(i.id)) extras.add(i.id)
+    const deFora = [...extras].filter((id) => itens.has(id)).map((id) => ({ ic: linhaFora(id), it: itens.get(id), foraDaLista: true }))
+    return [...daSessao, ...deFora]
+      .filter(({ it }) => !b || filtrarPorNome([{ nome: it?.nome ?? '' }], b).length > 0)
       .filter(({ it }) => !cat || it?.categoriaId === cat)
       .filter(({ ic }) => !soFaltam || (ic.contado == null && rasc[ic.insumoId] == null))
       .sort((a, b) => (a.it?.categoria ?? '').localeCompare(b.it?.categoria ?? '') || (a.it?.nome ?? '').localeCompare(b.it?.nome ?? ''))
-  }, [st.data, itens, busca, cat, soFaltam, rasc])
+  }, [st.data, itens, busca, cat, soFaltam, rasc, fora, naSessao])
 
   if (st.loading && !st.data) return <Loading />
   if (st.error) return <ErrorBox error={st.error} />
   const todos = st.data ?? []
   const contados = todos.filter((i) => i.contado != null).length
+  const semNome = !lista.length && !!busca.trim() && !cat && !soFaltam
   const invalidos = Object.entries(rasc).filter(([, v]) => { const n = lerNumero(v); return n != null && (Number.isNaN(n) || n < 0) })
 
   const salvar = async () => {
@@ -128,9 +171,20 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
     setErro(undefined); setOk(undefined); setOcupado(true)
     try {
       gravarResponsavel(quem)
-      const m = await registrarContagem(sessao.id, Object.entries(rasc).map(([insumoId, v]) => ({ insumoId, quantidade: lerNumero(v) })), quem)
-      setModo(m); setRasc({}); st.reload()
-      setOk(`${pendentes} item(ns) salvos.`)
+      const envio = Object.entries(rasc).map(([insumoId, v]) => ({ insumoId, quantidade: lerNumero(v) }))
+      // Item de fora da lista sem quantidade não vai (não há o que gravar).
+      const validos = envio.filter((i) => naSessao.has(i.insumoId) || i.quantidade != null)
+      const novos = validos.filter((i) => !naSessao.has(i.insumoId)).length
+      const r = await registrarContagem(sessao.id, validos, quem)
+      setModo(r.modo); st.reload()
+      if (r.gravados != null && r.gravados < validos.length) {
+        // Banco sem a migração: os de dentro da lista foram gravados; os de fora ficam na tela.
+        setRasc((x) => Object.fromEntries(Object.entries(x).filter(([id]) => !naSessao.has(id))))
+        setErro(`${validos.length - r.gravados} item(ns) de fora desta contagem não foram gravados: o banco ainda não tem a atualização. Avise o gestor.`)
+        return false
+      }
+      setRasc({}); setFora([])
+      setOk(`${validos.length} item(ns) salvos${novos ? ` (${novos} entraram nesta contagem agora)` : ''}.`)
       return true
     } catch (e) { setErro(erroTxt(e)); return false } finally { setOcupado(false) }
   }
@@ -156,17 +210,18 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
   // Leitor de código de barras: acha o item, mostra mesmo se um filtro escondia e põe o cursor na quantidade.
   const aoBipar = ({ insumoId, fator, nome }: Achado) => {
     const ic = todos.find((x) => x.insumoId === insumoId)
-    if (!ic) return `${nome} não está nesta contagem.`
-    if (!lista.some((x) => x.ic.insumoId === insumoId)) { setBusca(''); setCat(''); setSoFaltam(false) }
+    if (!ic && !itens.has(insumoId)) {
+      if (criados.current.has(insumoId)) { fila.current.push({ insumoId, fator }); return { ok: 'Insumo novo cadastrado: entra na lista em instantes.' } }
+      return `${nome} não está ativo no estoque.`
+    }
+    if (!ic) setFora((f) => (f.includes(insumoId) ? f : [...f, insumoId]))
+    if (!ic || !lista.some((x) => x.ic.insumoId === insumoId)) { setBusca(''); setCat(''); setSoFaltam(false) }
     focarCampo(`c-${insumoId}`)
-    if (!somar) return
+    const aviso = ic ? '' : ' · fora desta contagem, entra ao gravar'
     // Atualização em função do valor mais novo (a bipada pode chegar no meio de uma digitação).
-    setRasc((r) => {
-      const n = lerNumero(r[insumoId] ?? (ic.contado == null ? '' : String(ic.contado)))
-      const total = Math.round(((n == null || Number.isNaN(n) ? 0 : n) + fator) * 1000) / 1000
-      return { ...r, [insumoId]: String(total).replace('.', ',') }
-    })
-    return { ok: `${nome}: +${number(fator)} ${itens.get(insumoId)?.unidadeCompra ?? ''}` }
+    if (!somar) return ic ? undefined : { ok: `${nome}${aviso}` }
+    somarNoRascunho(insumoId, fator, ic?.contado ?? null)
+    return { ok: `${nome}: +${number(fator)} ${itens.get(insumoId)?.unidadeCompra ?? ''}${aviso}` }
   }
   const trocarSomar = (v: boolean) => { setSomar(v); try { localStorage.setItem('gos-contagem-somar', v ? '1' : '0') } catch { /* sem armazenamento */ } }
 
@@ -222,7 +277,12 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
       <div className="est-progresso" role="progressbar" aria-valuemin={0} aria-valuemax={todos.length} aria-valuenow={contados} aria-label="Itens contados">
         <span style={{ width: `${todos.length ? (100 * contados) / todos.length : 0}%` }} />
       </div>
-      <LeitorCodigo itens={itensLeitor} aoAchar={aoBipar} dica={somar ? 'Somando: cada bipe soma 1 embalagem na quantidade.' : 'Bipe o produto para achar o item; digite a quantidade.'} />
+      <LeitorCodigo itens={itensLeitor} aoAchar={aoBipar} dica={somar ? 'Somando: cada bipe soma 1 embalagem na quantidade.' : 'Bipe o produto para achar o item; digite a quantidade.'}
+        cadastrarInsumo={podeCadastrar ? ({ nome, pronto, cancelar }) => formNovo(nome, (id, c) => {
+          if (!id || !c) return cancelar()
+          insumoCriado(id, c) // o bipe que vem depois de ligar o código entra pela fila (aoBipar)
+          pronto({ id, nome: c.nome, unidade: c.unidadeCompra })
+        }) : undefined} />
       <label className="est-check"><input type="checkbox" checked={somar} onChange={(e) => trocarSomar(e.target.checked)} /> Somar a cada bipe (bipe cada embalagem em vez de digitar)</label>
       <div className="est-filtros">
         <label className="field"><span>Buscar</span><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do insumo" /></label>
@@ -236,9 +296,13 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
       </div>
       {avisoAntigo}
       <p className="est-legenda">Digite quanto tem, na unidade mostrada (ex.: 2,5 kg). Deixe em branco o que não contou. O saldo do sistema só aparece na conferência, para não influenciar a contagem.</p>
-      {!lista.length ? <Empty>{soFaltam ? 'Tudo contado!' : 'Nenhum item com esse filtro.'}</Empty> : (
+      {cadastrando && formNovo(busca, (id, c) => { setCadastrando(false); if (id && c) { fila.current.push({ insumoId: id, fator: null }); insumoCriado(id, c) } })}
+      {semNome && !cadastrando && (podeCadastrar
+        ? <p className="est-legenda">Nenhum insumo com esse nome. <button type="button" className="btn ghost est-mini" onClick={() => setCadastrando(true)}>Cadastrar insumo novo</button></p>
+        : <p className="est-legenda">Nenhum insumo com esse nome. Produto novo: peça ao gestor para cadastrar.</p>)}
+      {!lista.length ? (!semNome && <Empty>{soFaltam ? 'Tudo contado!' : 'Nenhum item com esse filtro.'}</Empty>) : (
         <ul className="est-contar">
-          {lista.map(({ ic, it }) => {
+          {lista.map(({ ic, it, foraDaLista }) => {
             const v = rasc[ic.insumoId] ?? (ic.contado == null ? '' : String(ic.contado).replace('.', ','))
             const n = lerNumero(v)
             const ruim = n != null && (Number.isNaN(n) || n < 0)
@@ -248,6 +312,7 @@ function Contando({ sessao, itens, categorias, quem, onFim }: { sessao: TContage
                   <b>{it?.nome ?? 'Insumo'}</b>
                   <span className="est-sub">
                     {it?.categoria ?? 'Sem categoria'}
+                    {foraDaLista && <> · <Badge tone="warn">fora desta contagem — entra ao gravar</Badge></>}
                     {ic.contado != null && rasc[ic.insumoId] == null && ` · contado${ic.contadoPor ? ` por ${ic.contadoPor}` : ''} ${dataHora(ic.contadoEm)}`}
                     {rasc[ic.insumoId] != null && ' · não salvo'}
                   </span>
