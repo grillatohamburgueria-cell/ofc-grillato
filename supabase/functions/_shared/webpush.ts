@@ -180,12 +180,16 @@ export async function enviarPush(
         "Content-Type": "application/octet-stream",
         TTL: String(opts.ttlSeg ?? 12 * 3600),
         Urgency: opts.urgente ? "high" : "normal",
-        ...(msg.tag ? { Topic: msg.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || "gos" } : {}),
+        // A Apple recusa alguns formatos de Topic; nela o cabeçalho não é enviado.
+        ...(msg.tag && !insc.endpoint.includes("push.apple.com") ? { Topic: msg.tag.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || "gos" } : {}),
       },
       body: buf(corpo),
     });
-    await r.body?.cancel().catch(() => {});
-    return interpretarStatus(r.status);
+    const res = interpretarStatus(r.status);
+    if (res.ok) { await r.body?.cancel().catch(() => {}); return res; }
+    // Motivo devolvido pelo serviço (ex.: Apple {"reason":"BadJwtToken"}), para diagnóstico.
+    const motivo = (await r.text().catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 120);
+    return motivo ? { ...res, erro: `${res.erro}: ${motivo}` } : res;
   } catch (e) {
     return { ok: false, status: 0, expirada: false, erro: (e as Error).message };
   }
