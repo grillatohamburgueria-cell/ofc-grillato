@@ -3,7 +3,7 @@
 // - Celular: botão "Ler com a câmera".
 // - Digitar o código à mão também funciona.
 // Código desconhecido: pergunta qual insumo é, grava a ligação e segue.
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAsync } from '../useAsync'
 import { carregarCodigos, CodigoJaUsado, salvarCodigo } from './api'
@@ -33,13 +33,18 @@ type Props = {
    * Telas que contam por bipe (Entrada rápida) usam um valor baixo: bipar 3 vezes = 3 embalagens.
    */
   repeticaoTecladoMs?: number
+  /**
+   * Só para gestor: no "Código novo", oferece cadastrar um insumo que ainda não existe.
+   * Desenha o formulário; chame pronto() com o insumo criado (o código é ligado a ele em seguida).
+   */
+  cadastrarInsumo?: (p: { nome: string; pronto: (it: ItemLeitor) => void; cancelar: () => void }) => ReactNode
 }
 
 type Aviso = { tom: 'ok' | 'warn' | 'red'; texto: string }
 
 const fmtFator = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
 
-export function LeitorCodigo({ itens, aoAchar, ativo = true, dica, repeticaoTecladoMs = 1500 }: Props) {
+export function LeitorCodigo({ itens, aoAchar, ativo = true, dica, repeticaoTecladoMs = 1500, cadastrarInsumo }: Props) {
   const st = useAsync(carregarCodigos, [])
   const [extra, setExtra] = useState<CodigoInsumo[]>([])
   const [camera, setCamera] = useState(false)
@@ -118,7 +123,7 @@ export function LeitorCodigo({ itens, aoAchar, ativo = true, dica, repeticaoTecl
       )}
       {novo && createPortal(
         <NovoCodigo
-          codigo={novo} itens={itens}
+          codigo={novo} itens={itens} cadastrarInsumo={cadastrarInsumo}
           fechar={() => setNovo(null)}
           jaUsado={() => { setNovo(null); st.reload(); avisar({ tom: 'warn', texto: 'Este código já tinha sido ligado a um insumo. Bipe de novo.' }) }}
           salvo={(reg) => { setExtra((x) => [...x, reg]); setNovo(null); achar(reg, reg.codigo) }}
@@ -128,10 +133,11 @@ export function LeitorCodigo({ itens, aoAchar, ativo = true, dica, repeticaoTecl
   )
 }
 
-function NovoCodigo({ codigo, itens, fechar, salvo, jaUsado }: {
-  codigo: string; itens: ItemLeitor[]; fechar: () => void; salvo: (r: CodigoInsumo) => void; jaUsado: () => void
+function NovoCodigo({ codigo, itens, fechar, salvo, jaUsado, cadastrarInsumo }: {
+  codigo: string; itens: ItemLeitor[]; fechar: () => void; salvo: (r: CodigoInsumo) => void; jaUsado: () => void; cadastrarInsumo?: Props['cadastrarInsumo']
 }) {
   const [busca, setBusca] = useState('')
+  const [criando, setCriando] = useState(false)
   const [escolhido, setEscolhido] = useState<ItemLeitor | null>(null)
   const [fatorTxt, setFatorTxt] = useState('1')
   const [desc, setDesc] = useState('')
@@ -163,12 +169,14 @@ function NovoCodigo({ codigo, itens, fechar, salvo, jaUsado }: {
           <button className="btn ghost" onClick={fechar} aria-label="Fechar">Fechar</button>
         </header>
         <div className="cod-modal-corpo">
-          {!escolhido ? (
+          {criando && cadastrarInsumo ? (
+            cadastrarInsumo({ nome: busca, pronto: (it) => { setEscolhido(it); setCriando(false); setErro(undefined) }, cancelar: () => setCriando(false) })
+          ) : !escolhido ? (
             <>
               <label className="field"><span>Buscar insumo</span>
                 <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Digite parte do nome" />
               </label>
-              {!lista.length ? <p className="cod-dica">Nenhum insumo com esse nome. Se é um produto novo, peça ao gestor para cadastrar o insumo.</p> : (
+              {!lista.length ? <p className="cod-dica">Nenhum insumo com esse nome.{cadastrarInsumo ? '' : ' Se é um produto novo, peça ao gestor para cadastrar o insumo.'}</p> : (
                 <ul className="cod-opcoes">
                   {lista.map((i) => (
                     <li key={i.id}><button type="button" onClick={() => { setEscolhido(i); setErro(undefined) }}>
@@ -177,6 +185,7 @@ function NovoCodigo({ codigo, itens, fechar, salvo, jaUsado }: {
                   ))}
                 </ul>
               )}
+              {cadastrarInsumo && <button type="button" className="btn ghost" onClick={() => setCriando(true)}>Não está na lista? Cadastrar novo</button>}
             </>
           ) : (
             <>
@@ -192,10 +201,10 @@ function NovoCodigo({ codigo, itens, fechar, salvo, jaUsado }: {
           )}
           {erro && <p className="cod-aviso red" role="alert">{erro}</p>}
         </div>
-        <footer>
+        {!criando && <footer>
           <button className="btn" disabled={!escolhido || ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar e continuar'}</button>
           <button className="btn ghost" onClick={fechar} disabled={ocupado}>Agora não</button>
-        </footer>
+        </footer>}
       </div>
     </div>
   )

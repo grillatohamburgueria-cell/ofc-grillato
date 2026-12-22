@@ -8,7 +8,9 @@ import { money, number, percent } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { filtrarPorNome } from '../../lib/codigo/busca'
 import { focarCampo, LeitorCodigo, type Achado } from '../../lib/codigo/LeitorCodigo'
-import { carregarEntradaRapida, darEntradaRapida, EntradaIndisponivel, type EntradaFeita, type FornecedorSimples } from './api'
+import { carregarEntradaRapida, darEntradaRapida, EntradaIndisponivel, incluirInsumoDemo, type EntradaFeita, type FornecedorSimples } from './api'
+import InsumoForm from '../cmv/InsumoForm'
+import type { CadastroInsumo } from '../cmv/api'
 import {
   adicionarInsumo, analisarLinha, desvioAlto, fmtQtd, novoLote, paraEnvio, qtdDaLinha, resumir, somarBipe,
   type Analise, type LinhaEntrada, type ModoPreco,
@@ -52,7 +54,7 @@ export default function EntradaRapida() {
         </Notice>
       ) : (
         <>
-          <Formulario itens={base.data.itens} fornecedores={st.data.fornecedores} onFeito={() => { st.reload(); base.reload() }} />
+          <Formulario itens={base.data.itens} fornecedores={st.data.fornecedores} onFeito={() => { st.reload(); base.reload() }} recarregarItens={base.reload} />
           <Recentes lista={st.data.recentes} demo={base.data.demo} />
         </>
       )}
@@ -60,13 +62,15 @@ export default function EntradaRapida() {
   )
 }
 
-function Formulario({ itens, fornecedores, onFeito }: { itens: ItemEstoque[]; fornecedores: FornecedorSimples[]; onFeito: () => void }) {
+function Formulario({ itens, fornecedores, onFeito, recarregarItens }: { itens: ItemEstoque[]; fornecedores: FornecedorSimples[]; onFeito: () => void; recarregarItens: () => void }) {
   const inicial = useMemo(lerRascunho, [])
   const [lote, setLote] = useState(() => inicial?.lote ?? novoLote())
   const [linhas, setLinhasEstado] = useState<LinhaEntrada[]>(() => inicial?.linhas ?? [])
   const [fornecedor, setFornecedor] = useState(inicial?.fornecedor ?? '')
   const [obs, setObs] = useState(inicial?.obs ?? '')
-  const { session } = useAuth()
+  const { session, role } = useAuth()
+  const podeCadastrar = role !== 'operador'
+  const [cadastrando, setCadastrando] = useState(false)
   // Sem nome digitado antes, usa o nome (ou o início do e-mail) de quem está logado.
   const nomeLogin = String(session?.user?.user_metadata?.full_name ?? session?.user?.user_metadata?.name ?? session?.user?.email?.split('@')[0] ?? '')
   const [quem, setQuem] = useState(() => lerResponsavel() || nomeLogin)
@@ -86,10 +90,34 @@ function Formulario({ itens, fornecedores, onFeito }: { itens: ItemEstoque[]; fo
   const opcoes = useMemo(() => (busca.trim() ? filtrarPorNome([...itens].sort((a, b) => a.nome.localeCompare(b.nome)), busca, 8) : []), [itens, busca])
   const analises = useMemo(() => linhas.map((l) => analisarLinha(l, porId.get(l.insumoId))), [linhas, porId])
   const resumo = resumir(analises)
+  // Insumo cadastrado aqui mesmo (só gestor): entra na lista quando a lista de itens recarregar.
+  const criados = useRef(new Set<string>())
+  const pendentes = useRef<{ insumoId: string; fator: number | null }[]>([])
+  useEffect(() => {
+    const prontos = pendentes.current.filter((p) => porId.has(p.insumoId))
+    if (!prontos.length) return
+    pendentes.current = pendentes.current.filter((p) => !porId.has(p.insumoId))
+    setLinhas((l) => prontos.reduce((acc, p) => (p.fator == null ? adicionarInsumo(acc, p.insumoId) : somarBipe(acc, p.insumoId, p.fator)), l))
+    const busca = prontos.find((p) => p.fator == null)
+    if (busca) focarCampo(`er-qtd-${busca.insumoId}`)
+  }, [porId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const insumoCriado = (id: string, c: CadastroInsumo) => {
+    criados.current.add(id)
+    incluirInsumoDemo({ id, nome: c.nome, categoriaId: c.categoriaId, categoria: null, unidadeUso: c.unidadeUso, unidadeCompra: c.unidadeCompra, fator: c.fator, custoUso: c.custo, saldo: 0, minimo: c.estoqueMinimo })
+    recarregarItens()
+  }
+  const formNovo = (nome: string, fim: (id: string | null, c?: CadastroInsumo) => void) => (
+    <InsumoForm insumoId={null} nomeInicial={nome} insumos={itens} onFim={fim} />
+  )
+
   const fornecedorId = fornecedores.find((f) => f.nome.trim().toLowerCase() === fornecedor.trim().toLowerCase())?.id ?? null
 
   const aoBipar = ({ insumoId, fator }: Achado) => {
     const it = porId.get(insumoId)
+    if (!it && criados.current.has(insumoId)) {
+      pendentes.current.push({ insumoId, fator })
+      return { ok: 'Insumo novo cadastrado: entra na lista em instantes.' }
+    }
     if (!it) return 'Este insumo não está ativo no estoque.'
     if (confirmar) return 'A confirmação está aberta: este bipe não entrou. Volte para a lista e bipe de novo.'
     setErro(undefined); setOk(undefined)
@@ -153,12 +181,19 @@ function Formulario({ itens, fornecedores, onFeito }: { itens: ItemEstoque[]; fo
       </Card>
 
       <Card title="O que chegou" right={linhas.length ? <button className="btn ghost est-mini" onClick={limpar}>Limpar lista</button> : undefined}>
-        <LeitorCodigo itens={itensLeitor} aoAchar={aoBipar} repeticaoTecladoMs={250} dica="Bipe cada embalagem: cada bipe soma 1 embalagem. Leitor USB ou Bluetooth: é só bipar." />
+        <LeitorCodigo itens={itensLeitor} aoAchar={aoBipar} repeticaoTecladoMs={250} dica="Bipe cada embalagem: cada bipe soma 1 embalagem. Leitor USB ou Bluetooth: é só bipar."
+          cadastrarInsumo={podeCadastrar ? ({ nome, pronto, cancelar }) => formNovo(nome, (id, c) => {
+            if (!id || !c) return cancelar()
+            insumoCriado(id, c) // o bipe que vem depois de ligar o código entra pela fila (aoBipar)
+            pronto({ id, nome: c.nome, unidade: c.unidadeCompra })
+          }) : undefined} />
         <label className="field"><span>Sem código? Busque o insumo</span>
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Digite parte do nome" autoComplete="off" />
         </label>
-        {busca.trim() && (
-          !opcoes.length ? <p className="est-legenda">Nenhum insumo com esse nome. Produto novo: peça ao gestor para cadastrar.</p> : (
+        {cadastrando ? formNovo(busca, (id, c) => { setCadastrando(false); if (id && c) { pendentes.current.push({ insumoId: id, fator: null }); insumoCriado(id, c); setBusca('') } }) : busca.trim() && (
+          !opcoes.length ? (podeCadastrar
+            ? <p className="est-legenda">Nenhum insumo com esse nome. <button type="button" className="btn ghost est-mini" onClick={() => setCadastrando(true)}>Cadastrar insumo novo</button></p>
+            : <p className="est-legenda">Nenhum insumo com esse nome. Produto novo: peça ao gestor para cadastrar.</p>) : (
             <ul className="er-opcoes">
               {opcoes.map((i) => (
                 <li key={i.id}><button type="button" onClick={() => escolher(i.id)}><b>{i.nome}</b><small>{i.categoria ?? ''} · em {i.unidadeCompra}</small></button></li>
