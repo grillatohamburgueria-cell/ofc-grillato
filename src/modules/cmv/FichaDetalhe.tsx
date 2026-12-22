@@ -5,6 +5,7 @@ import { dateBR, money, percent } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import { salvarFicha, type LinhaEditada } from './api'
 import { agruparFichas, cmvPct, cmvProduto, temCusto } from './calculo'
+import { textoConversao } from './conversao'
 import { CmvValor } from './Fichas'
 import type { LinhaFicha } from './tipos'
 import { AvisoEstimativa, custoUnit, qtd, StatusBadge, useBaseCmv, type Indice } from './ui'
@@ -63,12 +64,12 @@ export default function FichaDetalhe() {
 function custoDaLinha(idx: Indice, l: Pick<LinhaFicha, 'insumoId' | 'componenteId' | 'quantidade'>, porProduto = idx.porProduto) {
   if (l.insumoId) {
     const i = idx.insumos.get(l.insumoId)
-    return { nome: i?.nome ?? 'Insumo removido', unidade: i?.unidadeUso ?? '', unit: custoUnit(i), custo: temCusto(i) ? l.quantidade * i.custo! : null, estimativa: !!i?.estimativa && temCusto(i), completo: temCusto(i) }
+    return { nome: i?.nome ?? 'Insumo removido', conv: i ? textoConversao(i.unidadeCompra, i.unidadeUso, i.fator) ?? 'sem conversão cadastrada' : null, unidade: i?.unidadeUso ?? '', unit: custoUnit(i), custo: temCusto(i) ? l.quantidade * i.custo! : null, estimativa: !!i?.estimativa && temCusto(i), completo: temCusto(i) }
   }
   const c = l.componenteId ? idx.produtos.get(l.componenteId) : undefined
   const rc = l.componenteId ? cmvProduto(l.componenteId, porProduto, idx.insumos) : null
   return {
-    nome: c?.nome ?? 'Produto removido', unidade: 'porção', componenteId: l.componenteId,
+    nome: c?.nome ?? 'Produto removido', conv: null as string | null, unidade: 'porção', componenteId: l.componenteId,
     unit: rc?.cmv != null ? `${rc.completo ? '' : '≥ '}${money(rc.cmv)}/porção` : '—',
     custo: rc?.cmv != null ? l.quantidade * rc.cmv : null, estimativa: (rc?.itensEstimados ?? 0) > 0, completo: !!rc?.completo,
   }
@@ -83,7 +84,7 @@ function TabelaLinhas({ idx, linhas }: { idx: Indice; linhas: LinhaFicha[] }) {
         <tbody>
           {ls.map(({ l, c }) => (
             <tr key={l.id}>
-              <td>{l.componenteId ? <Link to={`/cmv/fichas/${l.componenteId}`}>{c.nome}</Link> : c.nome}{l.componenteId && <small className="cmv-sub">preparo da casa (tem ficha própria)</small>}</td>
+              <td>{l.componenteId ? <Link to={`/cmv/fichas/${l.componenteId}`}>{c.nome}</Link> : c.nome}{l.componenteId ? <small className="cmv-sub">preparo da casa (tem ficha própria)</small> : c.conv && <small className="cmv-sub">compra: {c.conv}</small>}</td>
               <td className="r">{qtd(l.quantidade, c.unidade)}</td>
               <td className="r">{c.unit}{c.estimativa && <> <AvisoEstimativa /></>}</td>
               <td className="r">{c.custo == null ? <Badge tone="red">sem custo</Badge> : <>{!c.completo && '≥ '}{money(c.custo)}</>}</td>
@@ -112,7 +113,9 @@ function Editor({ idx, produtoId, originais, linhas, setLinhas, onFim }: {
 
   const opcoesInsumo = idx.base.insumos.filter((i) => i.ativo).sort((a, b) => (a.categoria ?? '').localeCompare(b.categoria ?? '') || a.nome.localeCompare(b.nome))
   const opcoesProduto = idx.base.produtos.filter((p) => p.id !== produtoId && idx.porProduto.has(p.id)).sort((a, b) => a.nome.localeCompare(b.nome))
-  const unidadeNovo = novo.startsWith('i:') ? idx.insumos.get(novo.slice(2))?.unidadeUso : novo ? 'porção' : ''
+  const insumoNovo = novo.startsWith('i:') ? idx.insumos.get(novo.slice(2)) : undefined
+  const unidadeNovo = insumoNovo ? insumoNovo.unidadeUso : novo ? 'porção' : ''
+  const convNovo = insumoNovo ? textoConversao(insumoNovo.unidadeCompra, insumoNovo.unidadeUso, insumoNovo.fator) ?? 'sem conversão cadastrada' : null
 
   const adicionar = () => {
     const q = Number(novaQtd.replace(',', '.'))
@@ -145,7 +148,7 @@ function Editor({ idx, produtoId, originais, linhas, setLinhas, onFim }: {
               const c = custoDaLinha(idx, l)
               return (
                 <tr key={l.chave}>
-                  <td>{c.nome}{c.estimativa && <> <AvisoEstimativa /></>}</td>
+                  <td>{c.nome}{c.estimativa && <> <AvisoEstimativa /></>}{c.conv && <small className="cmv-sub">compra: {c.conv}</small>}</td>
                   <td className="r">
                     <span className="cmv-qtd">
                       <input type="number" inputMode="decimal" min="0" step="any" aria-label={`Quantidade de ${c.nome}`} value={Number.isNaN(l.quantidade) ? '' : l.quantidade}
@@ -172,6 +175,7 @@ function Editor({ idx, produtoId, originais, linhas, setLinhas, onFim }: {
         <label className="field"><span>Quantidade {unidadeNovo && `(${unidadeNovo})`}</span><input inputMode="decimal" value={novaQtd} onChange={(e) => setNovaQtd(e.target.value)} placeholder="ex.: 90" /></label>
         <button className="btn ghost" onClick={adicionar}>Adicionar</button>
       </div>
+      {convNovo && <p className="cmv-legenda">Compra deste insumo: {convNovo}. Na ficha, a quantidade vai em {unidadeNovo}.</p>}
       <p className="cmv-previa">CMV com as mudanças: <b><CmvValor r={previa} /></b>{previa.status !== 'confiavel' && previa.status !== 'sem_ficha' && <> · <StatusBadge s={previa.status} /></>}</p>
       <label className="field"><span>Motivo da mudança (obrigatório)</span><input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="ex.: blend passou de 90 g para 100 g" maxLength={200} /></label>
       {erro && <Notice tone="red">{erro}</Notice>}

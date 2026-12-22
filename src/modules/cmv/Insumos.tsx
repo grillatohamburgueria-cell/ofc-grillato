@@ -2,12 +2,19 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHead, Source, Stat } from '../../ui/components'
 import { dateBR, money, percent } from '../../lib/format'
+import { useAuth } from '../../lib/auth'
 import { custoPorUso, expandirFicha, lerReais, simularNovoCusto } from './calculo'
+import { textoConversao } from './conversao'
+import InsumoForm from './InsumoForm'
 import type { Insumo } from './tipos'
 import { AvisoEstimativa, custoUnit, qtd, useBaseCmv, type Indice } from './ui'
 
 export default function Insumos() {
-  const { data, error, loading, idx } = useBaseCmv()
+  const { data, error, loading, idx, reload } = useBaseCmv()
+  const { role } = useAuth()
+  const podeEditar = role !== 'operador'
+  const [editando, setEditando] = useState<string | null>(null) // id do insumo ou 'novo'
+  const [inativos, setInativos] = useState(false)
   const [busca, setBusca] = useState('')
   const [sel, setSel] = useState<string | null>(null)
   const [soPend, setSoPend] = useState(false)
@@ -32,7 +39,7 @@ export default function Insumos() {
   const estim = ativos.filter((i) => i.custo != null && i.estimativa)
   const semFonte = ativos.filter((i) => i.custo != null && !i.fonteCusto)
   const q = busca.trim().toLowerCase()
-  const lista = ativos
+  const lista = (inativos ? idx.base.insumos : ativos)
     .filter((i) => !q || i.nome.toLowerCase().includes(q) || (i.categoria ?? '').toLowerCase().includes(q))
     .filter((i) => !soPend || i.custo == null || i.estimativa)
     .sort((a, b) => (uso.get(b.id) ?? 0) - (uso.get(a.id) ?? 0) || a.nome.localeCompare(b.nome))
@@ -40,7 +47,11 @@ export default function Insumos() {
 
   return (
     <div className="cmv">
-      <PageHead title="Insumos" sub="Custo de cada ingrediente e embalagem, de onde veio o preço e quais produtos ele afeta. Toque num insumo para simular uma mudança de preço (só simulação, nada é gravado)." />
+      <PageHead
+        title="Insumos"
+        sub={`Custo de cada ingrediente e embalagem, de onde veio o preço e quais produtos ele afeta. Toque num insumo para simular uma mudança de preço (só simulação, nada é gravado).${podeEditar ? ' Use “Editar” para corrigir o cadastro (unidades, conversão, mínimo).' : ''}`}
+        actions={podeEditar && editando !== 'novo' && <button className="btn" onClick={() => { setEditando('novo'); setSel(null) }}>Novo insumo</button>}
+      />
       <div className="grid g4">
         <Stat label="Insumos ativos" value={ativos.length} />
         <Stat label="Sem custo" value={semCusto.length} hint="deixam o CMV incompleto" tone={semCusto.length ? 'bad' : 'good'} />
@@ -48,27 +59,34 @@ export default function Insumos() {
         <Stat label="Sem registro de origem" value={semFonte.length} hint="tem custo, mas não há nota/recibo no histórico" />
       </div>
       {!idx.base.historicoLido && <Notice>Seu acesso não lê o histórico de preços: origem e estimativas não aparecem.</Notice>}
+      {editando && podeEditar && (
+        <InsumoForm insumoId={editando === 'novo' ? null : editando} insumos={idx.base.insumos}
+          onFim={(id) => { setEditando(null); if (id) reload() }} />
+      )}
       {escolhido && <Simulacao idx={idx} insumo={escolhido} onFechar={() => setSel(null)} />}
       <Card>
         <div className="cmv-filtros">
           <label className="field"><span>Buscar</span><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome ou categoria" /></label>
           <label className="cmv-check"><input type="checkbox" checked={soPend} onChange={(e) => setSoPend(e.target.checked)} /> Só sem custo ou estimados</label>
+          <label className="cmv-check"><input type="checkbox" checked={inativos} onChange={(e) => setInativos(e.target.checked)} /> Mostrar inativos</label>
         </div>
         {!lista.length ? <Empty>Nenhum insumo com esse filtro.</Empty> : (
           <div className="scroll">
             <table className="cmv-tabela">
-              <thead><tr><th>Insumo</th><th className="r">Custo de uso</th><th className="r">Custo de compra</th><th>Atualizado</th><th className="r">Usado em</th></tr></thead>
+              <thead><tr><th>Insumo</th><th>Conversão</th><th className="r">Custo de uso</th><th className="r">Custo de compra</th><th>Atualizado</th><th className="r">Usado em</th>{podeEditar && <th></th>}</tr></thead>
               <tbody>
                 {lista.map((i) => (
                   <tr key={i.id} className={sel === i.id ? 'cmv-sel' : ''}>
                     <td>
                       <button className="cmv-link" onClick={() => setSel(i.id)}>{i.nome}</button>
-                      <small className="cmv-sub">{i.categoria ?? 'Sem categoria'}</small>
+                      <small className="cmv-sub">{i.categoria ?? 'Sem categoria'}{!i.ativo && ' · inativo'}</small>
                     </td>
+                    <td className="cmv-nowrap">{textoConversao(i.unidadeCompra, i.unidadeUso, i.fator) ?? <Badge tone="red">sem conversão</Badge>}</td>
                     <td className="r">{i.custo == null ? <Badge tone="red">sem custo</Badge> : custoUnit(i)}{i.estimativa && i.custo != null && <> <AvisoEstimativa /></>}</td>
                     <td className="r">{i.custo != null && i.fator ? `${money(i.custo * i.fator)}/${i.unidadeCompra ?? '?'}` : '—'}</td>
                     <td>{dateBR(i.atualizadoEm)}<small className="cmv-sub" title={i.fonteCusto ?? undefined}>{i.atualizadoOrigem === 'historico' ? resumoFonte(i.fonteCusto) : i.atualizadoOrigem === 'cadastro' ? 'cadastro alterado (sem nota no histórico)' : ''}</small></td>
                     <td className="r">{uso.get(i.id) ?? 0} produto(s)</td>
+                    {podeEditar && <td className="r"><button className="btn ghost cmv-mini" onClick={() => { setEditando(i.id); setSel(null) }} aria-label={`Editar ${i.nome}`}>Editar</button></td>}
                   </tr>
                 ))}
               </tbody>
@@ -77,6 +95,7 @@ export default function Insumos() {
         )}
         <Source>insumos, historico_precos (último registro de cada insumo), fichas_tecnicas</Source>
       </Card>
+      {!podeEditar && <Notice tone="info">Só gestores alteram o cadastro dos insumos.</Notice>}
     </div>
   )
 }
@@ -99,6 +118,7 @@ function Simulacao({ idx, insumo, onFechar }: { idx: Indice; insumo: Insumo; onF
       <div className="cmv-add">
         <label className="field"><span>Novo preço por {insumo.unidadeCompra ?? 'unidade de compra'} (R$)</span><input inputMode="decimal" value={txt} onChange={(e) => setTxt(e.target.value)} /></label>
         <div className="cmv-dl-mini">
+          <span>Conversão: {textoConversao(insumo.unidadeCompra, insumo.unidadeUso, insumo.fator) ?? 'não cadastrada'}</span>
           <span>Atual: {precoCompraAtual != null ? `${money(precoCompraAtual)}/${insumo.unidadeCompra}` : 'sem custo'}{insumo.estimativa && <> <AvisoEstimativa /></>}</span>
           <span>Novo custo de uso: {novoUso != null ? custoUnit({ custo: novoUso, unidadeUso: insumo.unidadeUso }) : '—'}{variacao != null && ` (${variacao >= 0 ? '+' : ''}${percent(variacao)})`}</span>
         </div>

@@ -38,6 +38,11 @@ async function todas<T>(q: (de: number, ate: number) => PromiseLike<Res<T[]>>): 
   }
 }
 
+/** Modo demonstração: insumo cadastrado na hora (Entrada rápida) entra também no estoque de exemplo. */
+export function incluirInsumoDemo(i: ItemEstoque) {
+  if (isDemo() && !demo().itens.some((x) => x.id === i.id)) demo().itens.push(i)
+}
+
 /** Dias de movimentos carregados nas telas de saldo e parados. */
 export const JANELA_DIAS = 180
 

@@ -43,3 +43,23 @@ sup.cmv-estim { vertical-align: super; }
   .cmv-duas { grid-template-columns: 1fr; }
   .cmv-filtros .field { max-width: none; }
 }
+/* Cadastro de insumo */
+.cmv-nowrap { white-space: nowrap; }
+.cmv-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; align-items: start; }
+.cmv-form > .notice { grid-column: 1 / -1; margin: 0; }
+.cmv-largo { grid-column: 1 / -1; }
+.cmv-grupo { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px 12px; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; min-width: 0; }
+.cmv-grupo legend { font-weight: 700; font-size: 14px; padding: 0 4px; color: var(--ink); }
+.cmv-grupo p { margin: 0; grid-column: 1 / -1; }
+.cmv-chips { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: -4px; }
+.cmv-chips button { min-height: 40px; min-width: 52px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 15px; cursor: pointer; }
+.cmv-chips button.ativo { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.cmv-exemplo { font-size: 15px; background: var(--panel-2); border-radius: var(--radius); padding: 8px 10px; }
+.cmv-exemplo b { font-family: var(--font-head); font-size: 18px; }
+.cmv-saldo { border-color: var(--warn); }
+.cmv-opcao { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: var(--ink); cursor: pointer; padding: 6px 0; }
+.cmv-opcao input { width: 22px; height: 22px; margin-top: 1px; flex: none; accent-color: #e8251a; }
+.cmv-form .field .cmv-sub .cmv-link { font-size: 12px; min-height: 0; }
+@media (max-width: 520px) {
+  .cmv-form, .cmv-grupo { grid-template-columns: 1fr; }
+}
