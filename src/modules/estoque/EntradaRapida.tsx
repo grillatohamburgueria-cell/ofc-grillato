@@ -15,6 +15,7 @@ import {
 } from './entrada'
 import type { ItemEstoque } from './tipos'
 import { dataHora, gravarResponsavel, lerResponsavel, useBaseEstoque } from './ui'
+import { useAuth } from '../../lib/auth'
 
 const erroTxt = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -65,7 +66,10 @@ function Formulario({ itens, fornecedores, onFeito }: { itens: ItemEstoque[]; fo
   const [linhas, setLinhasEstado] = useState<LinhaEntrada[]>(() => inicial?.linhas ?? [])
   const [fornecedor, setFornecedor] = useState(inicial?.fornecedor ?? '')
   const [obs, setObs] = useState(inicial?.obs ?? '')
-  const [quem, setQuem] = useState(lerResponsavel)
+  const { session } = useAuth()
+  // Sem nome digitado antes, usa o nome (ou o início do e-mail) de quem está logado.
+  const nomeLogin = String(session?.user?.user_metadata?.full_name ?? session?.user?.user_metadata?.name ?? session?.user?.email?.split('@')[0] ?? '')
+  const [quem, setQuem] = useState(() => lerResponsavel() || nomeLogin)
   const [busca, setBusca] = useState('')
   const [confirmar, setConfirmar] = useState(false)
   const [erro, setErro] = useState<string>()
@@ -106,7 +110,11 @@ function Formulario({ itens, fornecedores, onFeito }: { itens: ItemEstoque[]; fo
     setOk(undefined)
     if (!linhas.length) return setErro('Bipe ou busque pelo menos um item.')
     if (resumo.comErro) return setErro(`${resumo.comErro} item(ns) com problema (marcados em vermelho). Corrija antes de dar entrada.`)
-    if (!quem.trim()) return setErro('Escreva seu nome em “Quem está registrando”.')
+    if (!quem.trim()) {
+      document.getElementById('entrada-quem')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      document.getElementById('entrada-quem')?.focus()
+      return setErro('Escreva seu nome em “Quem está registrando”, lá em cima.')
+    }
     setErro(undefined); setConfirmar(true)
   }
 
@@ -138,7 +146,7 @@ function Formulario({ itens, fornecedores, onFeito }: { itens: ItemEstoque[]; fo
             <input value={obs} maxLength={200} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: cupom 4521" />
           </label>
           <label className="field"><span>Quem está registrando</span>
-            <input value={quem} maxLength={40} onChange={(e) => setQuem(e.target.value)} placeholder="Seu nome" />
+            <input id="entrada-quem" value={quem} maxLength={40} onChange={(e) => setQuem(e.target.value)} placeholder="Seu nome" />
           </label>
         </div>
         {fornecedor.trim() && !fornecedorId && <p className="est-legenda">Fornecedor fora da lista: fica gravado só o nome.</p>}
