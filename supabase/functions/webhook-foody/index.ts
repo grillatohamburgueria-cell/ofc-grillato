@@ -15,7 +15,7 @@
 // - Resposta sem detalhes internos.
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import { consumirLimite, erroInterno, falha, iguaisSeguro, ipDe, limiteLivre, registrarTentativa, resposta, servico } from "../_shared/seguranca.ts";
-import { casarEntregador, chaveEvento, type Colab, extrairEvento, type EventoFoody, mascararPayload, separarEventos, tokensRecebidos, type Vinculo } from "./regras.ts";
+import { casarEntregador, chaveEvento, type Colab, extrairEvento, type EventoFoody, mascararPayload, separarEventos, tokenDoCorpo, tokensRecebidos, type Vinculo } from "./regras.ts";
 
 const MAX = 256_000;
 
@@ -31,16 +31,16 @@ async function hmacHex(segredo: string, texto: string): Promise<string> {
 }
 
 /** Modo sem segredo no painel: o banco guarda só o SHA-256 do token (fn_foody_token_hash). */
-async function autorizadoPorHash(req: Request, url: URL, hash: string): Promise<boolean> {
+async function autorizadoPorHash(req: Request, url: URL, hash: string, extra: string[] = []): Promise<boolean> {
   let ok = false;
-  for (const t of tokensRecebidos(req.headers, url)) if (t.length >= 16 && await iguaisSeguro(await sha256Hex(t), hash)) ok = true;
+  for (const t of [...tokensRecebidos(req.headers, url), ...extra]) if (t.length >= 16 && await iguaisSeguro(await sha256Hex(t), hash)) ok = true;
   return ok;
 }
 
-async function autorizado(req: Request, url: URL, corpo: string, segredo: string): Promise<boolean> {
+async function autorizado(req: Request, url: URL, corpo: string, segredo: string, extra: string[] = []): Promise<boolean> {
   let ok = false;
   // Compara todos (sem sair no primeiro) para não vazar tempo.
-  for (const t of tokensRecebidos(req.headers, url)) if (await iguaisSeguro(t, segredo)) ok = true;
+  for (const t of [...tokensRecebidos(req.headers, url), ...extra]) if (await iguaisSeguro(t, segredo)) ok = true;
   const assinatura = (req.headers.get("x-app-signature") ?? req.headers.get("x-signature") ?? "").replace(/^sha256=/i, "").trim().toLowerCase();
   if (assinatura) {
     if (await iguaisSeguro(assinatura, await hmacHex(segredo, corpo))) ok = true;
@@ -69,7 +69,9 @@ Deno.serve(async (req: Request) => {
     if (bruto.length > MAX) return resposta(req, falha("Conteúdo grande demais."), 413);
 
     const url = new URL(req.url);
-    const ok = segredo.length >= 16 ? await autorizado(req, url, bruto, segredo) : await autorizadoPorHash(req, url, hashBanco);
+    // O Foody manda o token DENTRO do corpo: { uid, updateDate, event, token, status }.
+    const doCorpo = tokenDoCorpo(bruto);
+    const ok = segredo.length >= 16 ? await autorizado(req, url, bruto, segredo, doCorpo) : await autorizadoPorHash(req, url, hashBanco, doCorpo);
     if (!ok) {
       await registrarTentativa(chaveIp);
       // Diagnóstico sem expor valores: só os NOMES dos cabeçalhos e o tamanho/campos do corpo.

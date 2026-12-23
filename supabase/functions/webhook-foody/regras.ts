@@ -179,7 +179,7 @@ export function extrairEvento(payload: unknown, tipoDaUrl: string | null = null)
       p.type ?? p.tipo ?? p.status ?? p.situacao ?? order.status ?? tipoDaUrl,
     60,
   );
-  const pedidoExterno = txt(pg(["orderId", "order_id", "order.id", "order._id", "order.orderId", "pedido.id", "pedidoId", "pedido_id", "data.orderId", "data.id"]), 120);
+  const pedidoExterno = txt(pg(["orderId", "order_id", "uid", "order.id", "order._id", "order.orderId", "pedido.id", "pedidoId", "pedido_id", "data.orderId", "data.id"]), 120);
   const pedidoDisplay = txt(pg([
     "orderDisplayId", "displayId", "order.displayId", "order.orderDisplayId", "shortReference", "order.shortReference",
     "order.number", "order.code", "numeroPedido", "numero_pedido", "codigoPedido", "pedido.numero", "pedido.codigo", "data.displayId",
@@ -192,16 +192,19 @@ export function extrairEvento(payload: unknown, tipoDaUrl: string | null = null)
   const refsCandidatas = [...new Set([pedidoExterno, ...extras].filter((x): x is string => !!x))].slice(0, 10);
   const ent = entregador(p);
   const endereco = obj(pg(["deliveryAddress", "order.deliveryAddress", "address", "endereco", "customer.address", "order.customer.address", "destination", "dropoff"]));
+  // Foody: "event" pode ser genérico (ex.: mudança de status) e o estado real vem em "status".
+  let status = statusDoTipo(tipo);
+  if (status === "outro") status = statusDoTipo(txt(p.status ?? order.status, 60));
   return {
     tipo,
-    status: statusDoTipo(tipo),
+    status,
     pedidoExterno,
     pedidoDisplay,
     refsCandidatas,
     entregaId: txt(pg(["deliveryId", "delivery_id", "delivery.id", "entregaId"]), 120),
     entregadorId: ent.id,
     entregadorNome: ent.nome,
-    eventoEm: dataIso(pg(["event.datetime", "event.dateTime", "event.createdAt", "datetime", "dateTime", "timestamp", "eventDate", "updatedAt", "createdAt", "data_hora", "dataHora", "order.updatedAt"])),
+    eventoEm: dataIso(pg(["event.datetime", "event.dateTime", "event.createdAt", "datetime", "dateTime", "timestamp", "eventDate", "updatedAt", "updateDate", "createdAt", "data_hora", "dataHora", "order.updatedAt"])),
     distanciaKm: distancia(p, pg),
     taxaEntrega: positivo(numero(pg(["orderDeliveryFee", "deliveryFee", "order.deliveryFee", "order.orderDeliveryFee", "taxaEntrega", "taxa_entrega", "order.total.deliveryFee", "data.deliveryFee"]))),
     valorLogistica: positivo(numero(pg(["deliveryPrice.price", "deliveryPrice", "courierFee", "deliveryPersonFee", "valorEntregador", "valor_entregador", "delivery.price", "freight"]))),
@@ -329,4 +332,13 @@ export function tokensRecebidos(headers: { get(n: string): string | null }, url:
     url.searchParams.get("token"), url.searchParams.get("key"),
   ];
   return [...new Set(vals.map((v) => (v ?? "").replace(/^(Bearer|Token|Basic)\s+/i, "").trim()).filter((v) => v.length > 0 && v.length <= 500))];
+}
+
+/** Token enviado no corpo JSON (o Foody manda em "token"). Só texto curto, nunca objeto. */
+export function tokenDoCorpo(bruto: string): string[] {
+  try {
+    const j = bruto ? JSON.parse(bruto) : null;
+    const t = j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>).token : null;
+    return typeof t === "string" && t.trim().length > 0 && t.length <= 500 ? [t.trim()] : [];
+  } catch { return []; }
 }
