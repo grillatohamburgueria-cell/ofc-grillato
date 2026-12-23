@@ -72,7 +72,13 @@ Deno.serve(async (req: Request) => {
     const ok = segredo.length >= 16 ? await autorizado(req, url, bruto, segredo) : await autorizadoPorHash(req, url, hashBanco);
     if (!ok) {
       await registrarTentativa(chaveIp);
-      return resposta(req, falha("Não autorizado."), 401);
+      // Diagnóstico sem expor valores: só os NOMES dos cabeçalhos e o tamanho/campos do corpo.
+      let campos: string[] = [];
+      try { const j = bruto ? JSON.parse(bruto) : {}; campos = j && typeof j === "object" ? Object.keys(j).slice(0, 20) : []; } catch { /* corpo não-JSON */ }
+      console.log("foody sem token valido:", JSON.stringify({ headers: [...req.headers.keys()].filter((h) => !/^(cf-|x-forwarded|x-real-ip|sb-|baggage|traceparent)/.test(h)), bytes: bruto.length, campos }));
+      // O painel do Foody testa a URL ao salvar o gatilho e recusa qualquer resposta ≠ 200.
+      // Sem token válido NADA é processado nem gravado; só respondemos 200 (o limite por IP continua valendo).
+      return resposta(req, { ok: true, ignorado: true }, 200);
     }
     if (!(await consumirLimite(`webhook_foody_ok:${ip}`, 600, 600))) return resposta(req, falha("Muitos avisos. Aguarde."), 429);
 
