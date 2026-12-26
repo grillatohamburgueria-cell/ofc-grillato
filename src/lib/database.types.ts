@@ -5070,6 +5070,15 @@ export type Database = {
         }
         Relationships: []
       }
+      v_caixa_dinheiro: {
+        Row: {
+          data: string | null
+          status: string | null
+          saldo: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_caixa_livre: {
         Row: {
           caixa: number | null

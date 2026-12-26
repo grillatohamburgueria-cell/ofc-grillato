@@ -22,7 +22,7 @@ export type SaldoConta = {
   conta: string
   saldo: number | null // null = não há como saber (ex.: conta sem saldo inicial)
   atualizadoEm: string | null
-  origem: 'cadastro' | 'sync_banco' | 'calculado' | 'desconhecida'
+  origem: 'cadastro' | 'sync_banco' | 'calculado' | 'desconhecida' | 'caixa'
 }
 
 export type Movimento = {

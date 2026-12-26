@@ -109,6 +109,7 @@ async function lerPlano() {
 export async function contasESaldos(hoje: string): Promise<ContasView> {
   if (isDemo()) {
     const saldos = demoSaldos(hoje)
+    saldos.push({ contaId: null, conta: 'Dinheiro em caixa (gaveta)', saldo: 243, atualizadoEm: hoje, origem: 'caixa' })
     return {
       saldos, saldoConsolidado: saldos.reduce((s, c) => s + (c.saldo ?? 0), 0), contasCadastradas: saldos.length,
       sincronizacao: null, fontes: ['dados de exemplo'], lacunas: [],
@@ -163,9 +164,20 @@ export async function contasESaldos(hoje: string): Promise<ContasView> {
     }
   }
 
+  // Dinheiro físico na gaveta (Caixa do dia): entra no total junto com os bancos.
+  const caixaDin = await supabase.from('v_caixa_dinheiro').select('data, saldo').maybeSingle()
+  if (!caixaDin.error && caixaDin.data && caixaDin.data.saldo != null) {
+    saldos.push({
+      contaId: null, conta: 'Dinheiro em caixa (gaveta)', saldo: Number(caixaDin.data.saldo),
+      atualizadoEm: (caixaDin.data.data as string | null)?.slice(0, 10) ?? null, origem: 'caixa',
+    })
+    fontes.push('caixa_fechamentos (dinheiro em espécie)')
+  }
+
   // Consolidado: só dinheiro disponível. Fatura de cartão aparece na lista, mas não entra na soma.
   // Contas pessoais do sócio também ficam fora: aparecem na lista, mas não são dinheiro da Grillato.
-  const disponiveis = saldos.filter((s) => !contas.find((c) => c.id === s.contaId && (c.tipo === 'cartao_credito' || c.pessoal)))
+  // O dinheiro em caixa (contaId null, origem 'caixa') entra no consolidado.
+  const disponiveis = saldos.filter((s) => s.origem === 'caixa' || !contas.find((c) => c.id === s.contaId && (c.tipo === 'cartao_credito' || c.pessoal)))
   const saldoConsolidado: number | null = disponiveis.length ? disponiveis.reduce((s, c) => s + (c.saldo ?? 0), 0) : null
   if (contas.some((c) => c.pluggy_account_id)) fontes.push('contas_bancarias (saldo sincronizado via Open Finance)')
 

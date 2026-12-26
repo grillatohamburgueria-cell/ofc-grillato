@@ -26,6 +26,7 @@ const ORIGEM: Record<SaldoConta['origem'], { t: string; tone: 'ok' | 'blue' | 'w
   sync_banco: { t: 'sincronizado com o banco', tone: 'ok' },
   calculado: { t: 'calculado', tone: 'warn' },
   desconhecida: { t: 'origem desconhecida', tone: 'mute' },
+  caixa: { t: 'dinheiro em caixa', tone: 'ok' },
 }
 
 export default function Contas() {

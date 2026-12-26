@@ -94,10 +94,14 @@ async function carregar(agora: Agora, rodada: Rodada): Promise<Dados> {
     });
   }
 
-  // Saldo de partida: só contas da empresa com saldo informado (sem pessoal e sem cartão).
+  // Saldo de partida: contas da empresa com saldo informado (sem pessoal e sem cartão) + dinheiro em caixa.
   const contasEmpresa = (deve(bancos, "contas_bancarias") as { saldo_atual: number | null; tipo: string | null; pessoal: boolean }[])
     .filter((b) => !b.pessoal && b.tipo !== "cartao_credito" && b.saldo_atual != null);
-  const saldoEmpresa = contasEmpresa.length ? contasEmpresa.reduce((s, b) => s + Number(b.saldo_atual), 0) : null;
+  const caixaDin = await sb.from("v_caixa_dinheiro").select("saldo").maybeSingle();
+  const dinheiroCaixa = !caixaDin.error && caixaDin.data?.saldo != null ? Number(caixaDin.data.saldo) : null;
+  const saldoEmpresa = (contasEmpresa.length || dinheiroCaixa != null)
+    ? contasEmpresa.reduce((s, b) => s + Number(b.saldo_atual), 0) + (dinheiroCaixa ?? 0)
+    : null;
 
   const ultimaPorTarefa = new Map<string, string>();
   for (const r of deve(regs, "limpeza_registros") as { tarefa_id: string; data: string }[]) {
