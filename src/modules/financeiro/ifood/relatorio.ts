@@ -275,7 +275,7 @@ export function resumir(competencia: string, linhas: LinhaIfood[]): ResumoIfood 
     }
     if (l.impacto_repasse === true) {
       ifood += l.valor
-      const k = l.data_repasse ?? 'sem data'
+      const k = dataPagamentoReal(l.apuracao_fim) ?? l.data_repasse ?? 'sem data'
       const g = rep.get(k) ?? { valor: 0, ini: null, fim: null, ped: new Set<string>() }
       g.valor += l.valor
       if (l.apuracao_inicio && (!g.ini || l.apuracao_inicio < g.ini)) g.ini = l.apuracao_inicio
@@ -375,4 +375,17 @@ export function repassesJuntos(resumos: Pick<ResumoIfood, 'repasses'>[]): Repass
     if (x.apuracaoFim && (!g.apuracaoFim || x.apuracaoFim > g.apuracaoFim)) g.apuracaoFim = x.apuracaoFim
   }
   return [...m.values()].sort((a, b) => a.data.localeCompare(b.data))
+}
+
+/**
+ * Dia em que o dinheiro cai de verdade: a quarta-feira logo depois do fim da semana de apuração.
+ * O Excel traz em data_repasse_esperada a data SEM antecipação (semanas depois); com a antecipação
+ * semanal do iFood Pago o portal mostra (e paga) na quarta seguinte — ex.: 01 a 06/12 → 09/12;
+ * 14 a 20/12 → 23/12; 21 a 27/12 → 30/12.
+ */
+export function dataPagamentoReal(apuracaoFim: string | null): string | null {
+  if (!apuracaoFim || !/^\d{4}-\d{2}-\d{2}$/.test(apuracaoFim)) return null
+  const d = new Date(apuracaoFim + 'T12:00:00Z')
+  do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() !== 3)
+  return d.toISOString().slice(0, 10)
 }

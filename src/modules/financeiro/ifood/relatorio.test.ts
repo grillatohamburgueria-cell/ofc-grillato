@@ -130,7 +130,7 @@ describe('resumo do mês (mesma conta do portal)', () => {
   })
   it('repasses por data (só o que passa pelo repasse) e pedidos distintos', () => {
     expect(m.pedidos).toBe(2)
-    expect(m.repasses.map((x) => [x.data, x.valor])).toEqual([['2026-12-30', 90.3], ['2027-01-06', -6]])
+    expect(m.repasses.map((x) => [x.data, x.valor])).toEqual([['2026-12-09', 90.3], ['2026-12-16', -6]])
     expect(m.cobertura).toEqual({ inicio: '2026-12-01', fim: '2026-12-08' })
   })
   it('os dados de exemplo fecham a mesma conta', () => {
@@ -162,5 +162,16 @@ describe('uso na conciliação', () => {
     expect(j).toEqual([{ data: '2027-01-06', valor: 150, apuracaoInicio: '2026-12-28', apuracaoFim: '2027-01-03', pedidos: 7 }])
     expect(coberto('2026-12-10', [{ inicio: '2026-12-01', fim: '2026-12-23' }])).toBe(true)
     expect(coberto('2026-12-24', [{ inicio: '2026-12-01', fim: '2026-12-23' }])).toBe(false)
+  })
+})
+
+import { dataPagamentoReal } from './relatorio'
+describe('dataPagamentoReal (antecipação semanal)', () => {
+  it('cai na quarta seguinte ao fim da apuração, como no portal', () => {
+    expect(dataPagamentoReal('2026-12-06')).toBe('2026-12-09')
+    expect(dataPagamentoReal('2026-12-13')).toBe('2026-12-16')
+    expect(dataPagamentoReal('2026-12-20')).toBe('2026-12-23')
+    expect(dataPagamentoReal('2026-12-27')).toBe('2026-12-30')
+    expect(dataPagamentoReal(null)).toBeNull()
   })
 })
