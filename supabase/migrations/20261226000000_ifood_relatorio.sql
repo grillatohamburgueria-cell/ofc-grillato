@@ -134,11 +134,15 @@ with s as (
     jsonb_agg(jsonb_build_object('data', data_repasse, 'valor', round(valor, 2), 'apuracao_inicio', ini, 'apuracao_fim', fim, 'pedidos', pedidos)
               order by data_repasse) as repasses
   from (
-    select importacao_id, data_repasse, sum(valor) as valor, min(apuracao_inicio) as ini, max(apuracao_fim) as fim,
+    -- Dia em que cai de verdade: quarta-feira logo após o fim da apuração (antecipação semanal do iFood Pago).
+    -- data_repasse_esperada do Excel é a data SEM antecipação (semanas depois) e só vale se faltar a apuração.
+    select importacao_id,
+           coalesce(apuracao_fim + (((3 - extract(dow from apuracao_fim)::int + 6) % 7) + 1), data_repasse) as data_repasse,
+           sum(valor) as valor, min(apuracao_inicio) as ini, max(apuracao_fim) as fim,
            count(distinct pedido_id)::int as pedidos
     from public.ifood_lancamentos
-    where impacto_repasse = true and data_repasse is not null
-    group by importacao_id, data_repasse
+    where impacto_repasse = true and (apuracao_fim is not null or data_repasse is not null)
+    group by 1, 2
   ) x
   group by importacao_id
 ), c as (
