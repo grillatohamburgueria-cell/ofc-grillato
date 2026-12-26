@@ -5970,6 +5970,10 @@ export type Database = {
         Args: { p_arquivo: string; p_competencia: string; p_linhas: Json }
         Returns: Json
       }
+      fn_entregas_importar_foody: {
+        Args: { p_itens: Json }
+        Returns: Json
+      }
       app_ajuste: { Args: { p_itens: Json; p_motivo: string }; Returns: Json }
       app_buscar_codigo: { Args: { p_codigo: string }; Returns: Json }
       app_cancelar_nf: { Args: { p_nota: string }; Returns: Json }

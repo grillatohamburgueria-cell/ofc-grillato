@@ -5,6 +5,7 @@ import Pagar from './Pagar'
 import Relatorio from './Relatorio'
 import Entregadores from './Entregadores'
 import FoodyIntegracao from './FoodyIntegracao'
+import ImportarFoody from './ImportarFoody'
 
 const mod: AppModule = {
   id: 'entregas',
@@ -16,6 +17,7 @@ const mod: AppModule = {
     { path: 'entregas/relatorio', label: 'Taxa x custo de entrega', element: <Relatorio /> },
     { path: 'entregas/entregadores', label: 'Entregadores e regras', element: <Entregadores /> },
     { path: 'entregas/foody', label: 'Integração Foody', element: <FoodyIntegracao /> },
+    { path: 'entregas/importar', label: 'Importar relatório Foody', element: <ImportarFoody /> },
   ],
 }
 export default mod
