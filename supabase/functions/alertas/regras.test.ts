@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   agoraEmSaoPaulo, alertaCaixa, alertaDocumentos, alertaEstoque, alertaLimpeza, alertasBoletos, alertasTemperatura, avisaDocumentoHoje,
-  calcularAlertas, diaOperacao, filtrarNovos, montarNotificacao, paraAparelho, prazoPassou, projetarCaixa, reais, somarDias, tiposPermitidos,
+  alertaIfood, calcularAlertas, diaOperacao, mesAnterior, filtrarNovos, montarNotificacao, paraAparelho, prazoPassou, projetarCaixa, reais, somarDias, tiposPermitidos,
   type Agora, type Conta, type Dados, type Leitura,
 } from './regras'
 
@@ -188,5 +188,27 @@ describe('texto da notificação', () => {
     const n = montarNotificacao({ grupo: 'temp_fora', itens: [{ chave: 'a', texto: 'Geladeira: 9 °C' }] })
     expect(n.titulo).toBe('Temperatura fora da faixa')
     expect(n.urgente).toBe(true)
+  })
+})
+
+describe('relatório mensal do iFood', () => {
+  it('do dia 1 ao 7 avisa se o mês anterior não foi enviado', () => {
+    const a = alertaIfood([], '2027-01-03')
+    expect(a?.grupo).toBe('ifood_relatorio')
+    expect(a?.itens[0]).toEqual({ chave: 'ifood_relatorio:2026-12', texto: 'Envie o relatório do iFood de dezembro (Financeiro → Relatório do iFood).' })
+    expect(montarNotificacao(a!).url).toBe('#/financeiro/ifood')
+  })
+  it('não avisa depois do dia 7, quando já foi enviado ou quando não dá para saber', () => {
+    expect(alertaIfood([], '2027-01-08')).toBeNull()
+    expect(alertaIfood(['2026-12-01'], '2027-01-03')).toBeNull()
+    expect(alertaIfood(null, '2027-01-03')).toBeNull()
+    expect(mesAnterior('2027-03-05')).toBe('2027-02-01')
+  })
+  it('entra na rodada geral e só para quem recebe o tipo ifood', () => {
+    const d: Dados = { agora: as(8, 10, '2027-01-02'), contas: [], saldoEmpresa: null, equipamentos: [], leituras: [], limpeza: [], documentos: [], ultimaContagem: '2027-01-01', ifoodImportados: [] }
+    const al = calcularAlertas(d, 'geral')
+    expect(al.map((x) => x.grupo)).toContain('ifood_relatorio')
+    expect(paraAparelho(al, 'operador', null, new Set()).map((x) => x.grupo)).not.toContain('ifood_relatorio')
+    expect(paraAparelho(al, 'gestor', { ifood: false }, new Set()).map((x) => x.grupo)).not.toContain('ifood_relatorio')
   })
 })

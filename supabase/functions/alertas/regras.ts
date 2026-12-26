@@ -7,18 +7,19 @@
 // ───────────── Tipos ─────────────
 
 /** Tipos que a pessoa liga/desliga por aparelho (prefs). */
-export type TipoAlerta = "boletos" | "boleto_novo" | "caixa" | "temperatura" | "limpeza" | "documentos" | "estoque";
-export const TIPOS: TipoAlerta[] = ["boletos", "boleto_novo", "caixa", "temperatura", "limpeza", "documentos", "estoque"];
+export type TipoAlerta = "boletos" | "boleto_novo" | "caixa" | "temperatura" | "limpeza" | "documentos" | "estoque" | "ifood";
+export const TIPOS: TipoAlerta[] = ["boletos", "boleto_novo", "caixa", "temperatura", "limpeza", "documentos", "estoque", "ifood"];
 /** Alertas da cozinha: os únicos que o operador recebe. */
 export const TIPOS_COZINHA: TipoAlerta[] = ["temperatura", "limpeza"];
 
 export type Grupo =
   | "venc_hoje" | "venc_amanha" | "atrasados" | "boleto_novo" | "caixa"
-  | "temp_fora" | "temp_atrasada" | "limpeza" | "documentos" | "estoque";
+  | "temp_fora" | "temp_atrasada" | "limpeza" | "documentos" | "estoque" | "ifood_relatorio";
 
 export const TIPO_DO_GRUPO: Record<Grupo, TipoAlerta> = {
   venc_hoje: "boletos", venc_amanha: "boletos", atrasados: "boletos", boleto_novo: "boleto_novo", caixa: "caixa",
   temp_fora: "temperatura", temp_atrasada: "temperatura", limpeza: "limpeza", documentos: "documentos", estoque: "estoque",
+  ifood_relatorio: "ifood",
 };
 
 export type Item = { chave: string; texto: string; valor?: number };
@@ -46,6 +47,8 @@ export type Dados = {
   limpeza: TarefaLimpeza[];
   documentos: Documento[];
   ultimaContagem: string | null;   // dia (SP) da última contagem finalizada
+  /** Meses (YYYY-MM-01) com relatório do iFood importado; null = não deu para saber (tabela ainda não existe). */
+  ifoodImportados?: string[] | null;
 };
 
 // ───────────── Datas (texto YYYY-MM-DD, sem fuso) ─────────────
@@ -239,6 +242,26 @@ export function alertaEstoque(ultimaContagem: string | null, hoje: string): Aler
   return { grupo: "estoque", itens: [{ chave: "estoque", texto }] };
 }
 
+// ───────────── Relatório mensal do iFood ─────────────
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** Mês anterior ao dia (YYYY-MM-01). */
+export function mesAnterior(dia: string): string {
+  const y = Number(dia.slice(0, 4)), m = Number(dia.slice(5, 7)) - 1;
+  return m === 0 ? `${y - 1}-12-01` : `${y}-${String(m).padStart(2, "0")}-01`;
+}
+
+/** Do dia 1 ao 7 de cada mês, se o relatório do iFood do mês anterior não foi enviado. Igual a lembreteIfood() no app. */
+export function alertaIfood(importados: string[] | null | undefined, hoje: string): Alerta | null {
+  if (importados == null) return null; // sem a tabela, não dá para afirmar nada
+  if (Number(hoje.slice(8, 10)) > 7) return null;
+  const ant = mesAnterior(hoje);
+  if (importados.some((m) => m.slice(0, 7) === ant.slice(0, 7))) return null;
+  const mes = MESES[Number(ant.slice(5, 7)) - 1];
+  return { grupo: "ifood_relatorio", itens: [{ chave: `ifood_relatorio:${ant.slice(0, 7)}`, texto: `Envie o relatório do iFood de ${mes} (Financeiro → Relatório do iFood).` }] };
+}
+
 // ───────────── Juntando tudo ─────────────
 
 export function calcularAlertas(d: Dados, rodada: Rodada): Alerta[] {
@@ -251,6 +274,7 @@ export function calcularAlertas(d: Dados, rodada: Rodada): Alerta[] {
     alertaCaixa(d.saldoEmpresa, d.contas, hoje),
     alertaDocumentos(d.documentos, hoje),
     alertaEstoque(d.ultimaContagem, hoje),
+    alertaIfood(d.ifoodImportados, hoje),
   ].filter((a): a is Alerta => !!a);
 }
 
@@ -301,5 +325,6 @@ export function montarNotificacao(a: Alerta, maxLinhas = 3): Notificacao {
     case "limpeza": return { ...base, titulo: plural(n, "Limpeza pendente", "# limpezas pendentes"), url: "#/sanitaria/limpeza" };
     case "documentos": return { ...base, titulo: plural(n, "Documento vencendo", "# documentos vencendo"), url: "#/sanitaria/documentos" };
     case "estoque": return { ...base, titulo: "Contagem de estoque atrasada", url: "#/estoque/contagem" };
+    case "ifood_relatorio": return { ...base, titulo: "Relatório do iFood do mês passado", url: "#/financeiro/ifood" };
   }
 }

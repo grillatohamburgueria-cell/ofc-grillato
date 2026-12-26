@@ -338,7 +338,11 @@ export function statusRepasse(
   return Math.abs(r.recebido - r.previsto) <= tol ? 'ok' : 'divergente'
 }
 
-export type RepasseDetalhe = Repasse & { destino: Destino; pedidos: number; vendasDe: string; vendasAte: string }
+export type RepasseDetalhe = Repasse & {
+  destino: Destino; pedidos: number; vendasDe: string; vendasAte: string
+  /** De onde vem o previsto: relatório mensal do iFood (real) ou estimado pelos pedidos e premissas. */
+  fonte?: 'relatorio' | 'estimado' | 'misto'
+}
 
 const fmtDM = (s: string) => `${s.slice(8, 10)}/${s.slice(5, 7)}`
 
@@ -373,6 +377,94 @@ export function agruparRepasses(fluxos: Fluxo[], hoje: string, extrato: LinhaExt
     })
   }
   return out.sort((a, b) => (a.dataPrevista === b.dataPrevista ? a.canal.localeCompare(b.canal) : a.dataPrevista < b.dataPrevista ? -1 : 1))
+}
+
+// ───────────── Relatório mensal do iFood (dados reais) ─────────────
+// Quando o dono envia o relatório do iFood (Financeiro → Relatório do iFood), os repasses do iFood
+// das vendas cobertas pelo relatório deixam de ser estimados: vale a data e o valor do relatório.
+
+export type RepasseRelatorio = { data: string; valor: number; apuracaoInicio: string | null; apuracaoFim: string | null; pedidos: number }
+export type RelatorioIfood = { repasses: RepasseRelatorio[]; coberturas: { inicio: string; fim: string }[] }
+
+export const vendaCoberta = (data: string, rel: RelatorioIfood | null) => !!rel && rel.coberturas.some((c) => data >= c.inicio && data <= c.fim)
+
+/** Tira os fluxos de repasse do iFood de vendas que o relatório já cobre (para não contar duas vezes). */
+export function semFluxosCobertos(fluxos: Fluxo[], rel: RelatorioIfood | null): Fluxo[] {
+  if (!rel || !rel.coberturas.length) return fluxos
+  return fluxos.filter((f) => !(f.canal === 'ifood' && f.destino === 'repasse_ifood' && vendaCoberta(f.dataVenda, rel)))
+}
+
+/** Repasses do relatório como linhas da tabela de repasses (só os de vendas entre `de` e `ate`). */
+export function repassesDoRelatorio(rel: RelatorioIfood | null, de: string, ate: string, hoje: string, extrato: LinhaExtrato[] | null, cfg = CONFIG_RECEBIMENTO): RepasseDetalhe[] {
+  if (!rel) return []
+  return rel.repasses
+    .filter((r) => (r.apuracaoInicio ?? r.data) <= ate && (r.apuracaoFim ?? r.data) >= de)
+    .map((r) => {
+      const vendasDe = r.apuracaoInicio ?? r.data, vendasAte = r.apuracaoFim ?? r.data
+      // Recebido: o que o extrato mostra de repasse do iFood nessa data.
+      const linhas = (extrato ?? []).filter((e) => e.canal === 'ifood' && e.destino === 'repasse_ifood' && (e.dataPrevista === r.data || e.dataRecebida === r.data))
+      const recebido = linhas.length ? round2(linhas.reduce((t, e) => t + e.valor, 0)) : null
+      return {
+        canal: 'ifood' as Canal, destino: 'repasse_ifood' as Destino, referencia: `Semana ${fmtDM(vendasDe)} a ${fmtDM(vendasAte)}`,
+        previsto: round2(r.valor), dataPrevista: r.data, recebido, dataRecebida: linhas.length ? linhas.map((e) => e.dataRecebida).sort().at(-1)! : null,
+        status: statusRepasse({ previsto: r.valor, dataPrevista: r.data, recebido }, hoje, extrato != null, cfg),
+        diferenca: recebido == null ? null : round2(recebido - r.valor), pedidos: r.pedidos, vendasDe, vendasAte, fonte: 'relatorio' as const,
+      }
+    })
+}
+
+/**
+ * Junta os repasses estimados com os do relatório. Uma semana que vira o mês (parte no relatório,
+ * parte ainda estimada) cai na mesma data: vira uma linha só ("misto"), para o recebido não contar duas vezes.
+ */
+export function juntarComRelatorio(estimados: RepasseDetalhe[], doRelatorio: RepasseDetalhe[], hoje: string, temExtrato: boolean, cfg = CONFIG_RECEBIMENTO): RepasseDetalhe[] {
+  const out: RepasseDetalhe[] = estimados.map((x) => ({ ...x, fonte: x.fonte ?? 'estimado' }))
+  for (const r of doRelatorio) {
+    const i = out.findIndex((x) => x.canal === r.canal && x.destino === r.destino && x.dataPrevista === r.dataPrevista)
+    if (i < 0) { out.push(r); continue }
+    const e = out[i]
+    const previsto = round2(e.previsto + r.previsto)
+    const recebido = r.recebido ?? e.recebido
+    const de = e.vendasDe < r.vendasDe ? e.vendasDe : r.vendasDe
+    const ate = e.vendasAte > r.vendasAte ? e.vendasAte : r.vendasAte
+    out[i] = {
+      ...e, previsto, recebido, dataRecebida: r.dataRecebida ?? e.dataRecebida, pedidos: e.pedidos + r.pedidos, vendasDe: de, vendasAte: ate,
+      referencia: `Semana ${fmtDM(de)} a ${fmtDM(ate)}`, fonte: 'misto',
+      status: statusRepasse({ previsto, dataPrevista: e.dataPrevista, recebido }, hoje, temExtrato, cfg),
+      diferenca: recebido == null ? null : round2(recebido - previsto),
+    }
+  }
+  return out.sort((a, c) => (a.dataPrevista === c.dataPrevista ? a.canal.localeCompare(c.canal) : a.dataPrevista < c.dataPrevista ? -1 : 1))
+}
+
+/**
+ * Regra de pagamento que o relatório mostra (dia da semana e semanas depois do domingo que fecha a semana).
+ * Usada para estimar as semanas que o relatório ainda não cobre. null se não der para saber.
+ */
+export function regraDoRelatorio(rel: RelatorioIfood | null): { diaPagamento: number; semanasAposFechamento: number } | null {
+  if (!rel) return null
+  const cont = new Map<string, number>()
+  for (const r of rel.repasses) {
+    if (!r.apuracaoFim) continue
+    const fechamento = addDays(inicioSemana(r.apuracaoFim), 6)
+    const dias = Math.round((parseYmd(r.data).getTime() - parseYmd(fechamento).getTime()) / 86400000)
+    const dia = parseYmd(r.data).getDay()
+    const offset = (dia + 6) % 7
+    const semanas = (dias - 1 - offset) / 7 + 1
+    if (!Number.isInteger(semanas) || semanas < 1 || semanas > 8) continue
+    const k = `${dia}|${semanas}`
+    cont.set(k, (cont.get(k) ?? 0) + 1)
+  }
+  const melhor = [...cont.entries()].sort((a, b) => b[1] - a[1])[0]
+  if (!melhor) return null
+  const [dia, semanas] = melhor[0].split('|').map(Number)
+  return { diaPagamento: dia, semanasAposFechamento: semanas }
+}
+
+/** Configuração de recebimento com a regra do relatório (se houver). */
+export function configComRelatorio(rel: RelatorioIfood | null, cfg: ConfigRecebimento = CONFIG_RECEBIMENTO): ConfigRecebimento {
+  const r = regraDoRelatorio(rel)
+  return r ? { ...cfg, ifood: { ...cfg.ifood, ...r } } : cfg
 }
 
 /** Recebíveis futuros (data >= hoje e <= hoje + dias), somados por data e canal. Inclui dinheiro só se a data for futura. */

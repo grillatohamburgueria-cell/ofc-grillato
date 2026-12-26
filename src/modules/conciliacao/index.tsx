@@ -1,6 +1,7 @@
 import './conciliacao.css'
 import { useState, type ReactNode } from 'react'
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Link } from 'react-router-dom'
 import type { AppModule } from '../../app/types'
 import type { Lacuna, Periodo, Repasse } from '../../domain/contratos'
 import { addDays, dateBR, money, number, percent, today } from '../../lib/format'
@@ -306,11 +307,16 @@ function TelaRepasses() {
             {!pn.extratoImportado && (
               <Notice tone="red">
                 <strong>Lacuna: ainda não existe extrato de repasses no banco.</strong> Os valores previstos são calculados a partir dos pedidos e das premissas; o recebido fica em branco e o status é "sem dados".
-                Para conciliar, é preciso importar: (1) o relatório financeiro de repasses do Portal do Parceiro iFood; (2) o extrato da maquininha/Stone (cartão na entrega); (3) o extrato bancário com os Pix/link do Anota Aí.
+                Para conciliar, é preciso importar: (1) o relatório mensal do iFood (Financeiro → Relatório do iFood); (2) o extrato da maquininha/Stone (cartão na entrega); (3) o extrato bancário com os Pix/link do Anota Aí.
+              </Notice>
+            )}
+            {!pn.relatorioIfood && (
+              <Notice>
+                <strong>Repasses do iFood estimados.</strong> Envie o relatório mensal em <Link to="/financeiro/ifood">Financeiro → Relatório do iFood</Link> para ver a data e o valor reais de cada repasse.
               </Notice>
             )}
             <div className="section"><h2>Repasses do iFood</h2>
-              <Card sub="Um repasse por semana de vendas (segunda a domingo).">
+              <Card sub={pn.relatorioIfood ? 'Um repasse por semana de vendas. "Relatório do iFood" = data e valor reais do relatório mensal; "estimado" = calculado pelos pedidos (semanas que o relatório ainda não cobre).' : 'Um repasse por semana de vendas (segunda a domingo).'}>
                 <TabelaRepasses itens={r.filter((x) => x.destino === 'repasse_ifood')} hoje={hoje} vazio="Nenhum repasse do iFood para as vendas do período." semCanal />
               </Card>
             </div>
@@ -324,8 +330,8 @@ function TelaRepasses() {
               </Card>
             </div>
             <div className="section"><h2>Regra de recebimento usada</h2>
-              <Card sub="Premissa editável em src/modules/conciliacao/config.ts. Confira com o contrato do iFood e da maquininha.">
-                <ul className="conc-regras">{descreverRegra().map((t) => <li key={t}>{t}</li>)}</ul>
+              <Card sub={pn.relatorioIfood ? 'Dia e prazo do repasse do iFood tirados do relatório do iFood. O resto: premissa editável em src/modules/conciliacao/config.ts.' : 'Premissa editável em src/modules/conciliacao/config.ts. Confira com o contrato do iFood e da maquininha.'}>
+                <ul className="conc-regras">{descreverRegra(pn.regra).map((t) => <li key={t}>{t}</li>)}</ul>
               </Card>
             </div>
           </>
@@ -347,7 +353,8 @@ function TabelaRepasses({ itens, hoje, vazio, semCanal }: { itens: RepasseDetalh
             <tr key={x.canal + x.destino + x.dataPrevista}>
               <td className="num">{dateBR(x.dataPrevista)}</td>
               {!semCanal && <><td>{NOME_CANAL[x.canal]}</td><td>{NOME_DESTINO[x.destino]}</td></>}
-              <td>{x.referencia}{emAndamento && <> <Badge tone="blue">semana em andamento</Badge></>}</td>
+              <td>{x.referencia}{emAndamento && x.fonte !== 'relatorio' && <> <Badge tone="blue">semana em andamento</Badge></>}
+                {x.destino === 'repasse_ifood' && <> {x.fonte === 'relatorio' ? <Badge tone="ok">fonte: relatório do iFood</Badge> : x.fonte === 'misto' ? <Badge tone="blue">parte relatório do iFood, parte estimado</Badge> : <Badge tone="warn">estimado</Badge>}</>}</td>
               <td className="r">{number(x.pedidos)}</td>
               <td className="r">{money(x.previsto)}</td>
               <td className="r">{money(x.recebido)}</td>

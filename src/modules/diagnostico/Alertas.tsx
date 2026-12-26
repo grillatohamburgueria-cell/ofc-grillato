@@ -3,6 +3,7 @@ import { money } from '../../lib/format'
 import { alertas, type Alerta } from './motor'
 import type { EntradaDiagnostico } from './tipos'
 import { ComDiagnostico, Fonte, SelSeveridade } from './ui'
+import { AvisoRelatorioIfood } from '../financeiro/ifood/Aviso'
 
 const PESO = { critica: 0, alta: 1, media: 2, baixa: 3 } as const
 const ordem = (a: Alerta) => (a.status === 'alerta' ? PESO[a.severidade ?? 'baixa'] : a.status === 'nao_verificavel' ? 10 : 20)
@@ -20,6 +21,7 @@ function Conteudo({ e }: { e: EntradaDiagnostico }) {
   const n = (s: Alerta['status']) => as.filter((a) => a.status === s).length
   return (
     <>
+      <AvisoRelatorioIfood />
       <div className="dg-resumo">
         <Badge tone="red">{n('alerta')} com alerta</Badge>
         <Badge tone="mute">{n('nao_verificavel')} não verificáveis ainda</Badge>

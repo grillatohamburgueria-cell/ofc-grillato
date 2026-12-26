@@ -58,7 +58,7 @@ export function nomeDoAparelho(ua: string, toques = 0): string {
 
 // ───────────── Tipos de alerta (mesmos de supabase/functions/alertas/regras.ts) ─────────────
 
-export type TipoAlerta = 'boletos' | 'boleto_novo' | 'caixa' | 'temperatura' | 'limpeza' | 'documentos' | 'estoque'
+export type TipoAlerta = 'boletos' | 'boleto_novo' | 'caixa' | 'temperatura' | 'limpeza' | 'documentos' | 'estoque' | 'ifood'
 export type Prefs = Partial<Record<TipoAlerta, boolean>>
 
 export const OPCOES: { tipo: TipoAlerta; nome: string; quando: string; cozinha: boolean }[] = [
@@ -69,6 +69,7 @@ export const OPCOES: { tipo: TipoAlerta; nome: string; quando: string; cozinha: 
   { tipo: 'caixa', nome: 'Caixa dos próximos 7 dias', quando: 'Quando o saldo das contas menos as contas a pagar pode ficar negativo.', cozinha: false },
   { tipo: 'documentos', nome: 'Documentos vencendo', quando: 'Alvará, licença, dedetização, ASO… em 30, 15, 7, 3 e 1 dia antes.', cozinha: false },
   { tipo: 'estoque', nome: 'Contagem de estoque', quando: 'Mais de 8 dias sem finalizar uma contagem.', cozinha: false },
+  { tipo: 'ifood', nome: 'Relatório do iFood', quando: 'Do dia 1 ao 7 de cada mês, se o relatório do mês anterior ainda não foi enviado.', cozinha: false },
 ]
 
 /** Opções que esta pessoa pode ligar (operador só recebe os da cozinha). */

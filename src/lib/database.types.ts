@@ -14,6 +14,114 @@ export type Database = {
   }
   public: {
     Tables: {
+      ifood_lancamentos: {
+        Row: {
+          id: number
+          importacao_id: string
+          competencia: string
+          fato_gerador: string | null
+          tipo: string
+          descricao: string | null
+          categoria: string
+          valor: number
+          base_calculo: number | null
+          percentual: number | null
+          pedido_id: string | null
+          pedido_curto: string | null
+          data_pedido: string | null
+          data_repasse: string | null
+          valor_cesta: number | null
+          responsavel: string | null
+          impacto_repasse: boolean | null
+          metodo_pagamento: string | null
+          apuracao_inicio: string | null
+          apuracao_fim: string | null
+          id_saldo: string | null
+        }
+        Insert: {
+          id?: number
+          importacao_id?: string
+          competencia?: string
+          fato_gerador?: string | null
+          tipo?: string
+          descricao?: string | null
+          categoria?: string
+          valor?: number
+          base_calculo?: number | null
+          percentual?: number | null
+          pedido_id?: string | null
+          pedido_curto?: string | null
+          data_pedido?: string | null
+          data_repasse?: string | null
+          valor_cesta?: number | null
+          responsavel?: string | null
+          impacto_repasse?: boolean | null
+          metodo_pagamento?: string | null
+          apuracao_inicio?: string | null
+          apuracao_fim?: string | null
+          id_saldo?: string | null
+        }
+        Update: {
+          id?: number
+          importacao_id?: string
+          competencia?: string
+          fato_gerador?: string | null
+          tipo?: string
+          descricao?: string | null
+          categoria?: string
+          valor?: number
+          base_calculo?: number | null
+          percentual?: number | null
+          pedido_id?: string | null
+          pedido_curto?: string | null
+          data_pedido?: string | null
+          data_repasse?: string | null
+          valor_cesta?: number | null
+          responsavel?: string | null
+          impacto_repasse?: boolean | null
+          metodo_pagamento?: string | null
+          apuracao_inicio?: string | null
+          apuracao_fim?: string | null
+          id_saldo?: string | null
+        }
+        Relationships: []
+      }
+      ifood_relatorio_importacoes: {
+        Row: {
+          id: string
+          competencia: string
+          arquivo_nome: string | null
+          linhas: number
+          importado_por: string | null
+          importado_em: string
+          cobertura_inicio: string | null
+          cobertura_fim: string | null
+          resumo: Json | null
+        }
+        Insert: {
+          id?: string
+          competencia?: string
+          arquivo_nome?: string | null
+          linhas?: number
+          importado_por?: string | null
+          importado_em?: string
+          cobertura_inicio?: string | null
+          cobertura_fim?: string | null
+          resumo?: Json | null
+        }
+        Update: {
+          id?: string
+          competencia?: string
+          arquivo_nome?: string | null
+          linhas?: number
+          importado_por?: string | null
+          importado_em?: string
+          cobertura_inicio?: string | null
+          cobertura_fim?: string | null
+          resumo?: Json | null
+        }
+        Relationships: []
+      }
       anotaai_eventos: {
         Row: {
           erro: string | null
@@ -4729,6 +4837,44 @@ export type Database = {
       }
     }
     Views: {
+      v_ifood_mensal: {
+        Row: {
+          competencia: string | null
+          importacao_id: string | null
+          arquivo_nome: string | null
+          importado_em: string | null
+          cobertura_inicio: string | null
+          cobertura_fim: string | null
+          linhas: number | null
+          pedidos: number | null
+          vendas: number | null
+          comissao: number | null
+          base_comissao: number | null
+          taxa_transacao: number | null
+          outras_cobrancas: number | null
+          taxas_comissoes: number | null
+          taxa_servico_cliente: number | null
+          outras_retencoes: number | null
+          promo_loja_item: number | null
+          promo_loja_entrega: number | null
+          promo_loja_carrinho: number | null
+          promo_loja_outras: number | null
+          promo_loja: number | null
+          promo_ifood_item: number | null
+          promo_ifood_entrega: number | null
+          promo_ifood_carrinho: number | null
+          promo_ifood_outras: number | null
+          promo_ifood: number | null
+          reembolsos: number | null
+          outros: number | null
+          ajustes: number | null
+          total_faturamento: number | null
+          recebido_direto_loja: number | null
+          pago_pelo_ifood: number | null
+          repasses: Json | null
+        }
+        Relationships: []
+      }
       bi_kpis_mensais: {
         Row: {
           cmv_pct: number | null
@@ -5820,6 +5966,10 @@ export type Database = {
       }
     }
     Functions: {
+      fn_ifood_importar: {
+        Args: { p_arquivo: string; p_competencia: string; p_linhas: Json }
+        Returns: Json
+      }
       app_ajuste: { Args: { p_itens: Json; p_motivo: string }; Returns: Json }
       app_buscar_codigo: { Args: { p_codigo: string }; Returns: Json }
       app_cancelar_nf: { Args: { p_nota: string }; Returns: Json }

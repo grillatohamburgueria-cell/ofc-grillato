@@ -20,7 +20,7 @@ import { type ChavesVapid, enviarPush } from "../_shared/webpush.ts";
 import { resolverChaves } from "../_shared/vapid.ts";
 import {
   agoraEmSaoPaulo, type Agora, calcularAlertas, type Conta, type Dados, diaOperacao, type Documento, type Equipamento, type Leitura,
-  montarNotificacao, paraAparelho, type Prefs, type Rodada, somarDias, type TarefaLimpeza,
+  mesAnterior, montarNotificacao, paraAparelho, type Prefs, type Rodada, somarDias, type TarefaLimpeza,
 } from "./regras.ts";
 
 const json = (req: Request, corpo: unknown, status = 200) => resposta(req, corpo, status, HEADER_ROTINA);
@@ -71,7 +71,7 @@ async function carregar(agora: Agora, rodada: Rodada): Promise<Dados> {
   if (rodada === "temperatura") return base;
 
   const inicioHoje = `${hoje}T00:00:00-03:00`;
-  const [pend, novos, bancos, tarefas, regs, docs, inv] = await Promise.all([
+  const [pend, novos, bancos, tarefas, regs, docs, inv, ifood] = await Promise.all([
     sb.from("contas_a_pagar").select("id, descricao, valor, data_vencimento, status, origem, created_at").in("status", ["aberto", "atrasado"]).lte("data_vencimento", somarDias(hoje, 7)),
     sb.from("contas_a_pagar").select("id, descricao, valor, data_vencimento, status, origem, created_at").eq("origem", "email_dda").gte("created_at", inicioHoje),
     sb.from("contas_bancarias").select("saldo_atual, tipo, pessoal").eq("ativo", true),
@@ -79,6 +79,10 @@ async function carregar(agora: Agora, rodada: Rodada): Promise<Dados> {
     sb.from("limpeza_registros").select("tarefa_id, data").gte("data", somarDias(dia, -70)),
     sb.from("documentos_validade").select("id, nome, pessoa, validade, aviso_dias, ativo").eq("ativo", true),
     sb.from("inventario_sessoes").select("confirmada_em").eq("status", "confirmada").not("confirmada_em", "is", null).order("confirmada_em", { ascending: false }).limit(1),
+    // Relatório mensal do iFood (migration 20261226000000). Só importa do dia 1 ao 7; se a tabela não existir, ignora.
+    Number(hoje.slice(8, 10)) <= 7
+      ? sb.from("ifood_relatorio_importacoes").select("competencia").gte("competencia", mesAnterior(hoje))
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   type ContaRow = Omit<Conta, "criado_dia"> & { created_at: string | null };
@@ -110,6 +114,8 @@ async function carregar(agora: Agora, rodada: Rodada): Promise<Dados> {
     limpeza,
     documentos: deve(docs, "documentos_validade") as Documento[],
     ultimaContagem: ultimaInv ? agoraEmSaoPaulo(new Date(ultimaInv)).dia : null,
+    // Erro (ex.: tabela ainda não criada) = não sabe = não avisa. Fora do dia 1 a 7 também não avisa.
+    ifoodImportados: ifood.error || !ifood.data ? null : (ifood.data as { competencia: string }[]).map((r) => String(r.competencia).slice(0, 10)),
   };
 }
 

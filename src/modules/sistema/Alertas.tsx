@@ -111,7 +111,7 @@ export default function Alertas() {
 
       <Card title="Quando os alertas chegam">
         <ul className="si-texto">
-          <li><b>8h10 e 18h10:</b> contas que vencem hoje ou amanhã, contas atrasadas, boleto novo no CNPJ, caixa dos próximos 7 dias, documentos vencendo, contagem de estoque e limpeza.</li>
+          <li><b>8h10 e 18h10:</b> contas que vencem hoje ou amanhã, contas atrasadas, boleto novo no CNPJ, caixa dos próximos 7 dias, documentos vencendo, contagem de estoque e limpeza. Do dia 1 ao 7 de cada mês: relatório do iFood do mês anterior, se ainda não foi enviado.</li>
           <li><b>De hora em hora, das 10h às 23h:</b> temperatura fora da faixa e leitura atrasada (abertura depois das 19h).</li>
           <li>O mesmo aviso não se repete no mesmo dia. Uma conta atrasada volta a avisar no dia seguinte.</li>
           <li>Quem é da cozinha recebe só temperatura e limpeza. Gestores recebem tudo.</li>

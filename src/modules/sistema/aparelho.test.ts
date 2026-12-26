@@ -40,7 +40,7 @@ describe('nome e textos', () => {
   })
   it('operador só vê alertas da cozinha', () => {
     expect(opcoesDoPapel('operador').map((o) => o.tipo)).toEqual(['temperatura', 'limpeza'])
-    expect(opcoesDoPapel('admin')).toHaveLength(7)
+    expect(opcoesDoPapel('admin')).toHaveLength(8)
   })
   it('preferência ligada por padrão', () => {
     expect(ligado({}, 'caixa')).toBe(true)

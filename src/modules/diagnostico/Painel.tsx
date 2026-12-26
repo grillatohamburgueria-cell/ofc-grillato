@@ -9,6 +9,7 @@ import {
 import type { EntradaDiagnostico } from './tipos'
 import { ComDiagnostico, Fonte, Lacuna, ListaLacunas, SelSeveridade } from './ui'
 import { Link } from 'react-router-dom'
+import { AvisoRelatorioIfood } from '../financeiro/ifood/Aviso'
 
 export default function Painel() {
   return (
@@ -27,6 +28,7 @@ function Conteudo({ e }: { e: EntradaDiagnostico }) {
   return (
     <>
       <Hero cap={cap} h={h} setH={setH} />
+      <AvisoRelatorioIfood />
 
       {criticos.length > 0 && (
         <div className="dg-list" style={{ marginTop: 14 }}>

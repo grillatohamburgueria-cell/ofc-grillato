@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   agruparPorSemana, agruparRepasses, cascata, classificarDesvio, piorStatus, compararComPlano, dataRepasseIfood, fluxosDoPedido, inicioSemana, margemCanal,
-  pedidoDeEvento, periodoPreset, premissasDeLinhas, recebiveisFuturos, serieFaturamento, statusRepasse, taxaEfetiva, ticketMedio,
+  configComRelatorio, juntarComRelatorio, pedidoDeEvento, periodoPreset, regraDoRelatorio, repassesDoRelatorio, semFluxosCobertos, premissasDeLinhas, recebiveisFuturos, serieFaturamento, statusRepasse, taxaEfetiva, ticketMedio,
   type PedidoVenda, type Premissas,
 } from './regras'
 
@@ -219,5 +219,39 @@ describe('agrupamento semanal de repasses', () => {
   it('pior status', () => {
     expect(piorStatus(['ok', 'atrasado', 'pendente'])).toBe('atrasado')
     expect(piorStatus(['sem_dados', 'ok'])).toBe('sem_dados')
+  })
+})
+
+describe('relatório mensal do iFood no lugar da estimativa', () => {
+  const rel = {
+    repasses: [{ data: '2026-12-30', valor: 2140.17, apuracaoInicio: '2026-12-01', apuracaoFim: '2026-12-06', pedidos: 60 }],
+    coberturas: [{ inicio: '2026-12-01', fim: '2026-12-23' }],
+  }
+  const fl = (dataVenda: string, destino: 'repasse_ifood' | 'cartao' = 'repasse_ifood') =>
+    ({ pedidoId: dataVenda, canal: 'ifood' as const, destino, dataVenda, dataPrevista: '2026-12-09', valor: 10 })
+
+  it('tira só os repasses do iFood de vendas cobertas pelo relatório', () => {
+    const r = semFluxosCobertos([fl('2026-12-02'), fl('2026-12-24'), fl('2026-12-02', 'cartao')], rel)
+    expect(r.map((f) => `${f.dataVenda}|${f.destino}`)).toEqual(['2026-12-24|repasse_ifood', '2026-12-02|cartao'])
+    expect(semFluxosCobertos([fl('2026-12-02')], null)).toHaveLength(1)
+  })
+  it('mostra os repasses do relatório marcados como fonte relatório', () => {
+    const r = repassesDoRelatorio(rel, '2026-11-30', '2026-12-26', '2026-12-26', null)
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ dataPrevista: '2026-12-30', previsto: 2140.17, fonte: 'relatorio', referencia: 'Semana 01/12 a 06/12', pedidos: 60 })
+    expect(repassesDoRelatorio(rel, '2027-01-05', '2027-01-31', '2026-12-26', null)).toHaveLength(0)
+  })
+  it('descobre a regra de pagamento pelo relatório (quarta-feira, 4 semanas depois do domingo)', () => {
+    expect(regraDoRelatorio(rel)).toEqual({ diaPagamento: 3, semanasAposFechamento: 4 })
+    const cfg = configComRelatorio(rel)
+    expect(dataRepasseIfood('2026-12-02', cfg)).toBe('2026-12-30')
+    expect(regraDoRelatorio(null)).toBeNull()
+  })
+  it('semana que vira o mês: junta relatório e estimado numa linha só', () => {
+    const est = { canal: 'ifood' as const, destino: 'repasse_ifood' as const, referencia: 'x', previsto: 100, dataPrevista: '2026-12-30', recebido: 300, dataRecebida: '2026-12-30', status: 'divergente' as const, diferenca: 200, pedidos: 3, vendasDe: '2026-12-01', vendasAte: '2026-12-06' }
+    const rel2 = { ...est, previsto: 200, pedidos: 2, vendasDe: '2026-11-30', vendasAte: '2026-11-30', fonte: 'relatorio' as const }
+    const r = juntarComRelatorio([est], [rel2], '2026-12-31', true)
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ previsto: 300, recebido: 300, status: 'ok', fonte: 'misto', pedidos: 5, referencia: 'Semana 30/11 a 06/12' })
   })
 })

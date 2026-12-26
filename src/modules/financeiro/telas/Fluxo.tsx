@@ -123,7 +123,7 @@ export default function Fluxo() {
           )}
           <div className="grid g4">
             <Stat label="Saldo hoje" value={money(saldoInicial)} tone={semSaldo ? 'warn' : undefined} hint={digitado != null ? 'valor simulado' : semSaldo ? 'não cadastrado' : 'contas cadastradas'} />
-            <Stat label={`Entradas previstas (${dias} dias)`} value={money(calc.ent)} tone="good" hint={data.recebiveis.length ? 'recebíveis + contas a receber' : 'sem recebíveis previstos'} />
+            <Stat label={`Entradas previstas (${dias} dias)`} value={money(calc.ent)} tone="good" hint={data.recebiveis.length ? `recebíveis + contas a receber · iFood ${data.fontesRec.some((f) => f.includes('fonte relatório do iFood')) ? 'pelo relatório do iFood' : 'estimado'}` : 'sem recebíveis previstos'} />
             <Stat label={`Saídas previstas (${dias} dias)`} value={money(calc.sai)} hint="contas lançadas + custos fixos do plano" />
             <Stat
               label={semSaldo ? `Variação em ${dias} dias` : `Saldo em ${dateBR(addDays(hoje, dias))}`}
