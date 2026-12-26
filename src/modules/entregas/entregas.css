@@ -37,3 +37,15 @@
 .foody-dados summary { cursor: pointer; color: var(--mute); }
 .foody-dados pre { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; margin: 6px 0 0; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); }
 .ent-foody { color: var(--blue, var(--mute)); font-size: 12px; }
+/* Taxas por bairro */
+.tx-verde { color: var(--ok); }
+.tx-vermelho { color: var(--red); }
+.tx-form { margin-top: 10px; }
+.tx-check { flex-direction: row; align-items: center; gap: 8px; }
+.tx-check input { width: 18px; height: 18px; }
+.tx-bloco { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
+.tx-titulo { margin: 0 0 4px; font-size: 15px; }
+.tx-obs { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
+.tx-botoes { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.tx-inativo td { opacity: 0.55; }
+.tx-difere td { background: color-mix(in srgb, var(--red) 10%, transparent); }
