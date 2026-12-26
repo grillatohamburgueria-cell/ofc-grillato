@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Badge, Card, Empty, ErrorBox, Loading, Notice, PageHead, Stat } from '../../../ui/components'
 import { useAsync } from '../../../lib/useAsync'
 import { dateBR, money, percent } from '../../../lib/format'
 import { isDemo } from '../../../lib/demo'
+import { sugerirPadrao } from '../regras'
 import { agrupar, classificar, GRUPO, GRUPOS, GRUPOS_DESPESA_EMPRESA, lerExtrato, type Item, type Linha } from '../classificacao'
 
 // Dados de exemplo (inventados) para o modo demonstração.
@@ -73,6 +75,7 @@ export default function Classificar() {
       <PageHead
         title="Classificar extrato"
         sub="Diga o que é cada movimentação do banco. Um toque classifica todas iguais e o sistema aprende para as próximas."
+        actions={<Link className="btn ghost" to="/financeiro/regras">Regras automáticas (ver e editar)</Link>}
       />
       {demo && <Notice tone="info">Dados de exemplo. Com login, esta tela mostra o extrato real e salva cada escolha.</Notice>}
       {loading && <Loading />}
@@ -149,6 +152,11 @@ export default function Classificar() {
                         <button className="btn ghost" onClick={() => setAberto(abertoAqui ? '' : k)} disabled={salvando === k}>
                           {pessoalAqui ? 'Foi da Grillato?' : it.status === 'sem_grupo' ? 'Escolher grupo' : 'Trocar'}
                         </button>
+                        {!pessoalAqui && it.status !== 'confirmado' && (
+                          <Link className="btn ghost" to={`/financeiro/regras?padrao=${encodeURIComponent(sugerirPadrao(it.exemplo))}&sentido=${it.sentido}`}>
+                            Criar regra a partir desta linha
+                          </Link>
+                        )}
                       </div>
                       {abertoAqui && (
                         <div className="cl-grupos">

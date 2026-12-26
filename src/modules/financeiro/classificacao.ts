@@ -68,14 +68,50 @@ export type Item = {
   ultima: string
 }
 
-/** Mesma normalização do banco (fn_norm_extrato): maiúsculas, sem acento, sem números. */
-export function normalizar(t: string | null): string {
+// Letras que o unaccent do Postgres troca por outras (o NFD do JavaScript não decompõe estas).
+const UNACCENT_EXTRA: Record<string, string> = {
+  Æ: 'AE', æ: 'AE', Ø: 'O', ø: 'O', Œ: 'OE', œ: 'OE', Ð: 'D', ð: 'D', Đ: 'D', đ: 'D',
+  Þ: 'TH', þ: 'TH', Ł: 'L', ł: 'L', ß: 'SS', ı: 'I', Ħ: 'H', ħ: 'H', Ŧ: 'T', ŧ: 'T',
+}
+const MANTEM = /[A-Z|& ]/
+const ESPACO = /\s/
+
+/**
+ * Mesma normalização do banco (public.fn_norm_extrato), passo a passo:
+ * trim(regexp_replace(regexp_replace(upper(unaccent(t)), '[0-9]+', ' ', 'g'), '[^A-Z|& ]+|\s+', ' ', 'g')).
+ * O Postgres escolhe o trecho MAIS LONGO entre as duas alternativas (o JavaScript pegaria a primeira),
+ * então a segunda troca é feita à mão. As regras_extrato guardam o padrão já normalizado assim.
+ */
+function semAcentoMaiusculo(t: string | null | undefined): string {
   return (t ?? '')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[ÆæØøŒœÐðĐđÞþŁłßıĦħŦŧ]/g, (c) => UNACCENT_EXTRA[c] ?? c)
     .toUpperCase()
     .replace(/[0-9]+/g, ' ')
-    .replace(/[^A-Z|& ]+|\s+/g, ' ')
-    .trim()
+}
+
+export function normalizar(t: string | null | undefined): string {
+  const base = semAcentoMaiusculo(t)
+  let out = ''
+  let i = 0
+  while (i < base.length) {
+    let a = i
+    while (a < base.length && !MANTEM.test(base[a])) a++
+    let b = i
+    while (b < base.length && ESPACO.test(base[b])) b++
+    const fim = Math.max(a, b)
+    if (fim > i) { out += ' '; i = fim } else { out += base[i]; i++ }
+  }
+  return out.trim()
+}
+
+/**
+ * Normaliza o padrão digitado de uma regra. Diferente de normalizar(), NÃO junta espaços seguidos:
+ * a descrição normalizada pode ter vários espaços ("TED     FULANO") e o padrão tem de ser um pedaço dela.
+ * Para um texto que já saiu de normalizar(), devolve o mesmo texto.
+ */
+export function normalizarPadrao(t: string | null | undefined): string {
+  return semAcentoMaiusculo(t).replace(/[^A-Z|& ]/g, ' ').trim()
 }
 
 /** Agrupa pela contraparte: o trecho depois do último "|", primeiras 3 palavras. */
