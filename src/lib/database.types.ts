@@ -1345,6 +1345,44 @@ export type Database = {
         }
         Relationships: []
       }
+      taxas_bairro: {
+        Row: {
+          id: string
+          bairro: string
+          bairro_norm: string
+          km_referencia: number | null
+          taxa_cliente: number
+          taxa_entregador: number
+          ativo: boolean
+          observacao: string | null
+          created_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          bairro: string
+          km_referencia?: number | null
+          taxa_cliente?: number
+          taxa_entregador?: number
+          ativo?: boolean
+          observacao?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          bairro?: string
+          km_referencia?: number | null
+          taxa_cliente?: number
+          taxa_entregador?: number
+          ativo?: boolean
+          observacao?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       entregas_regras: {
         Row: {
           bairros: NonNullable<Json>
