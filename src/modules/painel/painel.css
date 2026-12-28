@@ -41,7 +41,7 @@ body.pn-aberto { overflow: hidden; }
 .pn-canais b { font-variant-numeric: tabular-nums; }
 .pn-horas { flex: 1; min-height: 60px; display: flex; gap: 6px; align-items: stretch; margin-top: 1.6vh; }
 .pn-hora { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; }
-.pn-barra { width: 100%; background: #e8251a; border-radius: 6px 6px 0 0; min-height: 4px; display: flex; justify-content: center; align-items: flex-start; }
+.pn-barra { width: 100%; max-width: 56px; margin-inline: auto; background: linear-gradient(180deg, #ff6b5e 0%, #e8251a 100%); border-radius: 8px 8px 2px 2px; min-height: 6px; box-shadow: 0 0 14px rgba(232, 37, 26, .22); display: flex; justify-content: center; align-items: flex-start; }
 .pn-barra b { font-size: clamp(12px, 1.8vh, 20px); padding-top: 2px; }
 .pn-hora small { color: var(--pn-mute); font-size: clamp(11px, 1.5vh, 16px); }
 
