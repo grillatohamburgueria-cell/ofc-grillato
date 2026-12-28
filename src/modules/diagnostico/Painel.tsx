@@ -10,6 +10,7 @@ import type { EntradaDiagnostico } from './tipos'
 import { ComDiagnostico, Fonte, Lacuna, ListaLacunas, SelSeveridade } from './ui'
 import { Link } from 'react-router-dom'
 import { AvisoRelatorioIfood } from '../financeiro/ifood/Aviso'
+import { AvisoFecharCaixa } from '../caixa/AvisoFechar'
 
 export default function Painel() {
   return (
@@ -27,6 +28,7 @@ function Conteudo({ e }: { e: EntradaDiagnostico }) {
   const criticos = alertas(e, h).filter((a) => a.status === 'alerta' && (a.severidade === 'critica' || a.severidade === 'alta'))
   return (
     <>
+      <AvisoFecharCaixa />
       <Hero cap={cap} h={h} setH={setH} />
       <AvisoRelatorioIfood />
 
