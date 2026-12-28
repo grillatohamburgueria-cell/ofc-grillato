@@ -4,7 +4,7 @@
 import { addDays, today } from '../../lib/format'
 import { criarDemoCmv } from '../cmv/demo'
 import { explodirProduto } from './regras'
-import type { Categoria, Contagem, ItemContagem, ItemEstoque, LinhaFicha, Movimento, Perda, ProdutoSimples } from './tipos'
+import type { Categoria, Contagem, ItemContagem, ItemEstoque, LinhaFicha, Movimento, Perda, Producao, ProdutoSimples, SubReceita } from './tipos'
 
 export type DemoEstoque = {
   itens: ItemEstoque[]
@@ -15,6 +15,8 @@ export type DemoEstoque = {
   perdas: Perda[]
   produtos: ProdutoSimples[]
   fichas: LinhaFicha[]
+  subReceitas: SubReceita[]
+  producoes: Producao[]
 }
 
 // Desperdício "escondido" de exemplo (o que some além da ficha): mostra a diferença real x teórico.
@@ -27,6 +29,10 @@ export function criarDemoEstoque(): DemoEstoque {
   const extras: ItemEstoque[] = [
     { id: 'de-bbq', nome: 'Molho barbecue (exemplo)', categoriaId: 'dc-molho', categoria: 'Molho', unidadeUso: 'g', unidadeCompra: 'kg', fator: 1000, custoUso: 0.028, saldo: 3, minimo: 0 },
     { id: 'de-guardanapo', nome: 'Guardanapo (exemplo)', categoriaId: 'dc-embalagem', categoria: 'Embalagem', unidadeUso: 'un', unidadeCompra: 'pct', fator: 500, custoUso: 0.02, saldo: 4, minimo: 1 },
+    // Produção de sub-receita em lote (molho pronto + seus insumos de entrada).
+    { id: 'de-sweetchilli', nome: 'Sweet chilli (exemplo)', categoriaId: 'dc-molho', categoria: 'Molho', unidadeUso: 'g', unidadeCompra: 'kg', fator: 1000, custoUso: 0.03, saldo: 5, minimo: 1 },
+    { id: 'de-catchup', nome: 'Catchup (exemplo)', categoriaId: 'dc-molho', categoria: 'Molho', unidadeUso: 'g', unidadeCompra: 'kg', fator: 1000, custoUso: 0.012, saldo: 4, minimo: 1 },
+    { id: 'de-molho-vermelho', nome: 'Molho vermelho pronto (exemplo)', categoriaId: 'dc-molho', categoria: 'Molho', unidadeUso: 'g', unidadeCompra: 'kg', fator: 1000, custoUso: 0.02, saldo: 1.2, minimo: 0 },
   ]
   const catId = (nome: string) => `dc-${nome.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '')}`
   const itens: ItemEstoque[] = [
@@ -152,9 +158,40 @@ export function criarDemoEstoque(): DemoEstoque {
   const bacon = porId.get('di-bacon'); if (bacon) bacon.saldo = Math.max(0, Math.round((bacon.minimo! * 0.4) * 10) / 10)
   const refri = porId.get('di-refri'); if (refri) refri.saldo = -1
 
+  // Produção de sub-receita em lote: receita do molho vermelho + duas produções de exemplo.
+  const subReceitas: SubReceita[] = [
+    {
+      id: 'dsr-molho-vermelho', nome: 'Molho vermelho (exemplo)', insumoProduzidoId: 'de-molho-vermelho',
+      rendimentoUso: 1500, ativo: true, observacao: 'Rende ~1,5 kg por lote (exemplo)',
+      insumos: [
+        { insumoId: 'de-sweetchilli', quantidadeUso: 500 },
+        { insumoId: 'di-maionese', quantidadeUso: 500 },
+        { insumoId: 'de-catchup', quantidadeUso: 500 },
+      ],
+    },
+  ]
+  const nomeIns = (id: string) => porId.get(id)?.nome ?? null
+  const prod = (id: string, dias: number, lotes: number, realUso: number | null, quem: string): Producao => {
+    const esperado = 1500 * lotes
+    const creditado = realUso ?? esperado
+    const custoTotal = Math.round(30 * lotes * 100) / 100
+    return {
+      id, em: em(addDays(hoje, -dias), '10:00:00'), subReceitaId: 'dsr-molho-vermelho', subReceitaNome: 'Molho vermelho (exemplo)',
+      insumoProduzidoId: 'de-molho-vermelho', insumoProduzidoNome: nomeIns('de-molho-vermelho'), unidadeProduzido: 'g',
+      lotes, rendimentoEsperadoUso: esperado, rendimentoRealUso: realUso, creditadoUso: creditado,
+      custoTotal, custoUnitUso: Math.round((custoTotal / creditado) * 1e6) / 1e6, itens: 3, itensSemCusto: 0,
+      responsavel: quem, observacao: null,
+    }
+  }
+  const producoes: Producao[] = [
+    prod('dprod-2', 2, 1, null, 'Bruno (exemplo)'),
+    prod('dprod-1', 6, 2, 2900, 'Ana (exemplo)'),
+  ]
+
   return {
     itens, categorias, movimentos: movimentos.sort((a, b) => a.em.localeCompare(b.em)),
     contagens: contagens.reverse(), itensContagem, perdas,
     produtos: cmv.produtos.map((p) => ({ id: p.id, nome: p.nome, categoria: p.categoria })), fichas,
+    subReceitas, producoes,
   }
 }

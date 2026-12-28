@@ -1185,6 +1185,155 @@ export type Database = {
         }
         Relationships: []
       }
+      producao_subreceitas: {
+        Row: {
+          ativo: boolean
+          atualizada_em: string
+          criada_em: string
+          criada_por_usuario: string | null
+          id: string
+          insumo_produzido_id: string
+          nome: string
+          observacao: string | null
+          rendimento_uso: number
+        }
+        Insert: {
+          ativo?: boolean
+          atualizada_em?: string
+          criada_em?: string
+          criada_por_usuario?: string | null
+          id?: string
+          insumo_produzido_id: string
+          nome: string
+          observacao?: string | null
+          rendimento_uso: number
+        }
+        Update: {
+          ativo?: boolean
+          atualizada_em?: string
+          criada_em?: string
+          criada_por_usuario?: string | null
+          id?: string
+          insumo_produzido_id?: string
+          nome?: string
+          observacao?: string | null
+          rendimento_uso?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producao_subreceitas_insumo_produzido_id_fkey"
+            columns: ["insumo_produzido_id"]
+            isOneToOne: false
+            referencedRelation: "insumos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producao_subreceita_insumos: {
+        Row: {
+          id: string
+          insumo_id: string
+          quantidade_uso: number
+          subreceita_id: string
+        }
+        Insert: {
+          id?: string
+          insumo_id: string
+          quantidade_uso: number
+          subreceita_id: string
+        }
+        Update: {
+          id?: string
+          insumo_id?: string
+          quantidade_uso?: number
+          subreceita_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producao_subreceita_insumos_subreceita_id_fkey"
+            columns: ["subreceita_id"]
+            isOneToOne: false
+            referencedRelation: "producao_subreceitas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producao_subreceita_insumos_insumo_id_fkey"
+            columns: ["insumo_id"]
+            isOneToOne: false
+            referencedRelation: "insumos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      producoes: {
+        Row: {
+          creditado_uso: number
+          criada_em: string
+          criada_por_usuario: string | null
+          custo_total: number | null
+          custo_unit_uso: number | null
+          id: string
+          insumo_produzido_id: string
+          itens: number
+          itens_sem_custo: number
+          lotes: number
+          observacao: string | null
+          rendimento_esperado_uso: number
+          rendimento_real_uso: number | null
+          responsavel: string | null
+          subreceita_id: string
+        }
+        Insert: {
+          creditado_uso: number
+          criada_em?: string
+          criada_por_usuario?: string | null
+          custo_total?: number | null
+          custo_unit_uso?: number | null
+          id: string
+          insumo_produzido_id: string
+          itens?: number
+          itens_sem_custo?: number
+          lotes: number
+          observacao?: string | null
+          rendimento_esperado_uso: number
+          rendimento_real_uso?: number | null
+          responsavel?: string | null
+          subreceita_id: string
+        }
+        Update: {
+          creditado_uso?: number
+          criada_em?: string
+          criada_por_usuario?: string | null
+          custo_total?: number | null
+          custo_unit_uso?: number | null
+          id?: string
+          insumo_produzido_id?: string
+          itens?: number
+          itens_sem_custo?: number
+          lotes?: number
+          observacao?: string | null
+          rendimento_esperado_uso?: number
+          rendimento_real_uso?: number | null
+          responsavel?: string | null
+          subreceita_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "producoes_subreceita_id_fkey"
+            columns: ["subreceita_id"]
+            isOneToOne: false
+            referencedRelation: "producao_subreceitas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "producoes_insumo_produzido_id_fkey"
+            columns: ["insumo_produzido_id"]
+            isOneToOne: false
+            referencedRelation: "insumos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entradas_rapidas: {
         Row: {
           criada_em: string
@@ -4875,6 +5024,30 @@ export type Database = {
       }
     }
     Views: {
+      v_producoes: {
+        Row: {
+          creditado_uso: number | null
+          criada_em: string | null
+          custo_total: number | null
+          custo_unit_uso: number | null
+          id: string | null
+          insumo_produzido_id: string | null
+          insumo_produzido_nome: string | null
+          itens: number | null
+          itens_sem_custo: number | null
+          lotes: number | null
+          observacao: string | null
+          perda_pct: number | null
+          perda_uso: number | null
+          rendimento_esperado_uso: number | null
+          rendimento_real_uso: number | null
+          responsavel: string | null
+          subreceita_id: string | null
+          subreceita_nome: string | null
+          unidade_produzido: string | null
+        }
+        Relationships: []
+      }
       v_ifood_mensal: {
         Row: {
           competencia: string | null
@@ -6307,6 +6480,17 @@ export type Database = {
           p_quantidade: number
           p_responsavel?: string
           p_tipo: string
+        }
+        Returns: Json
+      }
+      fn_registrar_producao: {
+        Args: {
+          p_lote: string
+          p_obs?: string
+          p_qtd_lotes: number
+          p_rendimento_real?: number
+          p_responsavel?: string
+          p_subreceita: string
         }
         Returns: Json
       }

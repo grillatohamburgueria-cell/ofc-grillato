@@ -12,7 +12,7 @@ import { criarDemoEstoque, type DemoEstoque } from './demo'
 import { custoMedio } from './entrada'
 import { divergencia, explodirProduto } from './regras'
 import type {
-  BaseEstoque, Categoria, Contagem, ItemContagem, ItemEstoque, LinhaFicha, MotivoPerda, Movimento, Perda, ProdutoSimples, StatusContagem, TipoMov,
+  BaseEstoque, Categoria, Contagem, InsumoLote, ItemContagem, ItemEstoque, LinhaFicha, MotivoPerda, Movimento, Perda, Producao, ProdutoSimples, StatusContagem, SubReceita, TipoMov,
 } from './tipos'
 
 type Erro = { code?: string; message?: string } | null
@@ -445,6 +445,125 @@ export async function darEntradaRapida(e: NovaEntrada): Promise<ResultadoEntrada
   if (error) throw new Error(traduzir(error.message))
   const r = data as { repetida: boolean; itens: number; itens_sem_valor: number; valor_total: number }
   return { repetida: !!r.repetida, itens: r.itens, itensSemValor: r.itens_sem_valor, valor: Number(r.valor_total) }
+}
+
+// ───────────── Produção de sub-receita em lote ─────────────
+// Precisa da migração 20261228120000 (tabelas producao_* + fn_registrar_producao). Sem ela, a tela avisa.
+
+export type BaseProducao = { disponivel: boolean; subReceitas: SubReceita[]; producoes: Producao[] }
+export type NovaProducao = {
+  lote: string
+  subReceitaId: string
+  lotes: number
+  /** Rendimento real em unidade de USO (null = usa o esperado). */
+  rendimentoRealUso: number | null
+  responsavel: string
+  observacao: string
+}
+export type ResultadoProducao = {
+  repetida: boolean
+  itens: number
+  itensSemCusto: number
+  creditadoUso: number
+  custoTotal: number | null
+  custoUnitUso: number | null
+}
+
+export class ProducaoIndisponivel extends Error {}
+
+type LinhaProd = {
+  id: string; criada_em: string; subreceita_id: string; subreceita_nome: string
+  insumo_produzido_id: string; insumo_produzido_nome: string | null; unidade_produzido: string | null
+  lotes: number | string; rendimento_esperado_uso: number | string; rendimento_real_uso: number | string | null
+  creditado_uso: number | string; custo_total: number | string | null; custo_unit_uso: number | string | null
+  itens: number | null; itens_sem_custo: number | null; responsavel: string | null; observacao: string | null
+}
+
+const deProducao = (p: LinhaProd): Producao => ({
+  id: p.id, em: p.criada_em, subReceitaId: p.subreceita_id, subReceitaNome: p.subreceita_nome,
+  insumoProduzidoId: p.insumo_produzido_id, insumoProduzidoNome: p.insumo_produzido_nome, unidadeProduzido: p.unidade_produzido ?? 'g',
+  lotes: Number(p.lotes), rendimentoEsperadoUso: Number(p.rendimento_esperado_uso), rendimentoRealUso: num(p.rendimento_real_uso),
+  creditadoUso: Number(p.creditado_uso), custoTotal: num(p.custo_total), custoUnitUso: num(p.custo_unit_uso),
+  itens: p.itens ?? 0, itensSemCusto: p.itens_sem_custo ?? 0, responsavel: p.responsavel, observacao: p.observacao,
+})
+
+export async function carregarProducao(): Promise<BaseProducao> {
+  if (isDemo()) {
+    const d = demo()
+    return { disponivel: true, subReceitas: d.subReceitas.map((s) => ({ ...s, insumos: s.insumos.map((i) => ({ ...i })) })), producoes: d.producoes.map((p) => ({ ...p })) }
+  }
+  const [subs, linhas, prods] = await Promise.all([
+    supabase.from('producao_subreceitas').select('id, nome, insumo_produzido_id, rendimento_uso, ativo, observacao').order('nome'),
+    todas<{ subreceita_id: string; insumo_id: string; quantidade_uso: number | string }>((a, b) =>
+      supabase.from('producao_subreceita_insumos').select('subreceita_id, insumo_id, quantidade_uso').order('id').range(a, b)),
+    supabase.from('v_producoes').select('id, criada_em, subreceita_id, subreceita_nome, insumo_produzido_id, insumo_produzido_nome, unidade_produzido, lotes, rendimento_esperado_uso, rendimento_real_uso, creditado_uso, custo_total, custo_unit_uso, itens, itens_sem_custo, responsavel, observacao')
+      .order('criada_em', { ascending: false }).limit(30),
+  ])
+  if (faltaTabela(subs.error)) return { disponivel: false, subReceitas: [], producoes: [] }
+  const porSub = new Map<string, InsumoLote[]>()
+  for (const l of linhas) porSub.set(l.subreceita_id, [...(porSub.get(l.subreceita_id) ?? []), { insumoId: l.insumo_id, quantidadeUso: Number(l.quantidade_uso) }])
+  const subReceitas: SubReceita[] = must(subs as unknown as Res<{ id: string; nome: string; insumo_produzido_id: string; rendimento_uso: number | string; ativo: boolean; observacao: string | null }[]>)
+    .map((s) => ({ id: s.id, nome: s.nome, insumoProduzidoId: s.insumo_produzido_id, rendimentoUso: Number(s.rendimento_uso), ativo: s.ativo !== false, observacao: s.observacao, insumos: porSub.get(s.id) ?? [] }))
+  const producoes = faltaTabela(prods.error) ? [] : must(prods as unknown as Res<LinhaProd[]>).map(deProducao)
+  return { disponivel: true, subReceitas, producoes }
+}
+
+export async function registrarProducao(p: NovaProducao): Promise<ResultadoProducao> {
+  if (!(p.lotes > 0)) throw new Error('Informe quantos lotes foram batidos.')
+  if (p.rendimentoRealUso != null && !(p.rendimentoRealUso > 0)) throw new Error('Rendimento real inválido.')
+  if (isDemo()) {
+    const d = demo()
+    const ja = d.producoes.find((x) => x.id === p.lote)
+    if (ja) return { repetida: true, itens: ja.itens, itensSemCusto: ja.itensSemCusto, creditadoUso: ja.creditadoUso, custoTotal: ja.custoTotal, custoUnitUso: ja.custoUnitUso }
+    const sub = d.subReceitas.find((s) => s.id === p.subReceitaId)
+    if (!sub) throw new Error('Receita de produção não encontrada.')
+    if (!sub.ativo) throw new Error('Esta receita de produção está inativa.')
+    const porId = new Map(d.itens.map((i) => [i.id, i]))
+    const em = new Date().toISOString()
+    let custo = 0, sem = 0, n = 0
+    for (const li of sub.insumos) {
+      const it = porId.get(li.insumoId)
+      if (!it) continue
+      n++
+      const qtdUso = li.quantidadeUso * p.lotes
+      const c = it.custoUso
+      if (c == null) sem++; else custo += qtdUso * c
+      it.saldo = (it.saldo ?? 0) - qtdUso / (it.fator ?? 1)
+      d.movimentos.push({ insumoId: it.id, tipo: 'saida_producao', quantidade: -qtdUso, valor: c != null ? qtdUso * c : null, custoMomento: c ?? 0, referenciaTipo: 'producao', em })
+    }
+    if (!n) throw new Error('Esta receita não tem insumos de entrada.')
+    const esperado = sub.rendimentoUso * p.lotes
+    const creditado = p.rendimentoRealUso ?? esperado
+    const custoUnit = sem === 0 && creditado > 0 ? custo / creditado : null
+    const prodIns = porId.get(sub.insumoProduzidoId)
+    if (prodIns) {
+      if (custoUnit != null) {
+        const saldoUso = Math.max(0, prodIns.saldo ?? 0) * (prodIns.fator ?? 1)
+        const cur = prodIns.custoUso ?? 0
+        prodIns.custoUso = saldoUso > 0 && cur > 0 ? (saldoUso * cur + creditado * custoUnit) / (saldoUso + creditado) : custoUnit
+      }
+      prodIns.saldo = (prodIns.saldo ?? 0) + creditado / (prodIns.fator ?? 1)
+      d.movimentos.push({ insumoId: prodIns.id, tipo: 'entrada_producao', quantidade: creditado / (prodIns.fator ?? 1), valor: sem === 0 ? custo : null, custoMomento: custoUnit, referenciaTipo: 'producao', em })
+    }
+    const custoTotal = sem === 0 ? Math.round(custo * 100) / 100 : null
+    d.producoes.unshift({
+      id: p.lote, em, subReceitaId: sub.id, subReceitaNome: sub.nome, insumoProduzidoId: sub.insumoProduzidoId,
+      insumoProduzidoNome: prodIns?.nome ?? null, unidadeProduzido: prodIns?.unidadeUso ?? 'g', lotes: p.lotes,
+      rendimentoEsperadoUso: esperado, rendimentoRealUso: p.rendimentoRealUso, creditadoUso: creditado,
+      custoTotal, custoUnitUso: custoUnit, itens: n, itensSemCusto: sem,
+      responsavel: p.responsavel.trim() || null, observacao: p.observacao.trim() || null,
+    })
+    return { repetida: false, itens: n, itensSemCusto: sem, creditadoUso: creditado, custoTotal, custoUnitUso: custoUnit }
+  }
+  const { data, error } = await supabase.rpc('fn_registrar_producao', {
+    p_lote: p.lote, p_subreceita: p.subReceitaId, p_qtd_lotes: p.lotes,
+    p_rendimento_real: p.rendimentoRealUso ?? undefined,
+    p_responsavel: p.responsavel.trim() || undefined, p_obs: p.observacao.trim() || undefined,
+  })
+  if (faltaFuncao(error)) throw new ProducaoIndisponivel('O banco ainda não tem a produção de lote (falta aplicar a migração 20261228120000). Nada foi lançado.')
+  if (error) throw new Error(traduzir(error.message))
+  const r = data as { repetida: boolean; itens: number; itens_sem_custo: number; creditado_uso: number; custo_total: number | null; custo_unit_uso: number | null }
+  return { repetida: !!r.repetida, itens: r.itens, itensSemCusto: r.itens_sem_custo, creditadoUso: Number(r.creditado_uso), custoTotal: num(r.custo_total), custoUnitUso: num(r.custo_unit_uso) }
 }
 
 // ───────────── Mensagens ─────────────

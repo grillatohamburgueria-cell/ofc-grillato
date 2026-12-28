@@ -22,7 +22,11 @@ export type ItemEstoque = {
   minimo: number | null
 }
 
-export type TipoMov = 'entrada' | 'saida_venda' | 'saida_perda' | 'ajuste' | 'inventario' | 'ajuste_inventario'
+export type TipoMov =
+  | 'entrada' | 'saida_venda' | 'saida_perda' | 'ajuste' | 'inventario' | 'ajuste_inventario'
+  // Produção de sub-receita em lote (migração 20261228120000): consumo de insumos de entrada e
+  // crédito do item produzido. Ficam de fora do CMV e do consumo médio (ver regras.ts).
+  | 'saida_producao' | 'entrada_producao'
 
 export type Movimento = {
   insumoId: string
@@ -114,3 +118,47 @@ export type Perda = {
 
 export type ProdutoSimples = { id: string; nome: string; categoria: string | null }
 export type LinhaFicha = { produtoId: string; insumoId: string | null; componenteId: string | null; quantidade: number }
+
+// ───────────── Produção de sub-receita em lote ─────────────
+
+/** Um insumo de entrada da receita de lote (quantidade em unidade de USO, por 1 lote). */
+export type InsumoLote = { insumoId: string; quantidadeUso: number }
+
+/** Receita de lote: insumos de entrada → 1 insumo produzido, com rendimento por lote. */
+export type SubReceita = {
+  id: string
+  nome: string
+  /** Insumo do catálogo que representa o item produzido (ex.: "molho vermelho pronto"). */
+  insumoProduzidoId: string
+  /** Rendimento por 1 lote, em unidade de USO do insumo produzido (ex.: 1500 g). */
+  rendimentoUso: number
+  ativo: boolean
+  observacao: string | null
+  insumos: InsumoLote[]
+}
+
+/** Um lote de produção registrado. */
+export type Producao = {
+  id: string
+  em: string
+  subReceitaId: string
+  subReceitaNome: string
+  insumoProduzidoId: string
+  insumoProduzidoNome: string | null
+  /** Unidade de USO do insumo produzido (ex.: "g"). */
+  unidadeProduzido: string
+  lotes: number
+  rendimentoEsperadoUso: number
+  /** Rendimento real informado (null = usou o esperado). */
+  rendimentoRealUso: number | null
+  /** O que entrou no estoque (real, ou esperado se não informado). */
+  creditadoUso: number
+  /** Soma dos insumos com custo (null = algum insumo sem custo: valor incompleto). */
+  custoTotal: number | null
+  /** R$ por unidade de USO do item produzido neste lote (null = custo desconhecido). */
+  custoUnitUso: number | null
+  itens: number
+  itensSemCusto: number
+  responsavel: string | null
+  observacao: string | null
+}
