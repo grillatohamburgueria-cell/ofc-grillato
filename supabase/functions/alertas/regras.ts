@@ -14,11 +14,12 @@ export const TIPOS_COZINHA: TipoAlerta[] = ["temperatura", "limpeza"];
 
 export type Grupo =
   | "venc_hoje" | "venc_amanha" | "atrasados" | "boleto_novo" | "caixa"
-  | "temp_fora" | "temp_atrasada" | "limpeza" | "documentos" | "estoque" | "ifood_relatorio";
+  | "temp_fora" | "temp_atrasada" | "limpeza" | "documentos" | "estoque" | "estoque_baixo" | "ifood_relatorio";
 
 export const TIPO_DO_GRUPO: Record<Grupo, TipoAlerta> = {
   venc_hoje: "boletos", venc_amanha: "boletos", atrasados: "boletos", boleto_novo: "boleto_novo", caixa: "caixa",
   temp_fora: "temperatura", temp_atrasada: "temperatura", limpeza: "limpeza", documentos: "documentos", estoque: "estoque",
+  estoque_baixo: "estoque",
   ifood_relatorio: "ifood",
 };
 
@@ -37,6 +38,7 @@ export type Leitura = { id: string; equipamento_id: string; data: string; turno:
 export type Frequencia = "diaria" | "semanal" | "quinzenal" | "mensal";
 export type TarefaLimpeza = { id: string; nome: string; frequencia: Frequencia; ativo: boolean; ultima: string | null };
 export type Documento = { id: string; nome: string; pessoa: string | null; validade: string | null; aviso_dias: number; ativo: boolean };
+export type InsumoBaixo = { id: string; nome: string; estoque: number; minimo: number; unidade: string };
 
 export type Dados = {
   agora: Agora;
@@ -47,6 +49,7 @@ export type Dados = {
   limpeza: TarefaLimpeza[];
   documentos: Documento[];
   ultimaContagem: string | null;   // dia (SP) da última contagem finalizada
+  estoqueBaixo?: InsumoBaixo[];     // insumos com estoque_atual <= estoque_minimo
   /** Meses (YYYY-MM-01) com relatório do iFood importado; null = não deu para saber (tabela ainda não existe). */
   ifoodImportados?: string[] | null;
 };
@@ -242,6 +245,18 @@ export function alertaEstoque(ultimaContagem: string | null, hoje: string): Aler
   return { grupo: "estoque", itens: [{ chave: "estoque", texto }] };
 }
 
+const fmtQtd = (n: number) => (Math.round(n * 1000) / 1000).toString().replace(".", ",");
+
+/** Insumos que chegaram ao estoque mínimo (ou abaixo). Avisa 1x por dia por aparelho. */
+export function alertaEstoqueBaixo(itens: InsumoBaixo[] = []): Alerta | null {
+  if (!itens.length) return null;
+  const out: Item[] = itens.map((i) => ({
+    chave: `estoque_baixo:${i.id}`,
+    texto: `${i.nome}: ${fmtQtd(i.estoque)} ${i.unidade} (mínimo ${fmtQtd(i.minimo)})`,
+  }));
+  return { grupo: "estoque_baixo", itens: out };
+}
+
 // ───────────── Relatório mensal do iFood ─────────────
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -274,6 +289,7 @@ export function calcularAlertas(d: Dados, rodada: Rodada): Alerta[] {
     alertaCaixa(d.saldoEmpresa, d.contas, hoje),
     alertaDocumentos(d.documentos, hoje),
     alertaEstoque(d.ultimaContagem, hoje),
+    alertaEstoqueBaixo(d.estoqueBaixo),
     alertaIfood(d.ifoodImportados, hoje),
   ].filter((a): a is Alerta => !!a);
 }
@@ -325,6 +341,7 @@ export function montarNotificacao(a: Alerta, maxLinhas = 3): Notificacao {
     case "limpeza": return { ...base, titulo: plural(n, "Limpeza pendente", "# limpezas pendentes"), url: "#/sanitaria/limpeza" };
     case "documentos": return { ...base, titulo: plural(n, "Documento vencendo", "# documentos vencendo"), url: "#/sanitaria/documentos" };
     case "estoque": return { ...base, titulo: "Contagem de estoque atrasada", url: "#/estoque/contagem" };
+    case "estoque_baixo": return { ...base, titulo: plural(n, "Estoque baixo (repor)", "# insumos com estoque baixo"), url: "#/estoque", urgente: true };
     case "ifood_relatorio": return { ...base, titulo: "Relatório do iFood do mês passado", url: "#/financeiro/ifood" };
   }
 }

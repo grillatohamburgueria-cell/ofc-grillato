@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   agoraEmSaoPaulo, alertaCaixa, alertaDocumentos, alertaEstoque, alertaLimpeza, alertasBoletos, alertasTemperatura, avisaDocumentoHoje,
-  alertaIfood, calcularAlertas, diaOperacao, mesAnterior, filtrarNovos, montarNotificacao, paraAparelho, prazoPassou, projetarCaixa, reais, somarDias, tiposPermitidos,
+  alertaIfood, alertaEstoqueBaixo, calcularAlertas, diaOperacao, mesAnterior, filtrarNovos, montarNotificacao, paraAparelho, prazoPassou, projetarCaixa, reais, somarDias, tiposPermitidos,
   type Agora, type Conta, type Dados, type Leitura,
 } from './regras'
 
@@ -188,6 +188,27 @@ describe('texto da notificação', () => {
     const n = montarNotificacao({ grupo: 'temp_fora', itens: [{ chave: 'a', texto: 'Geladeira: 9 °C' }] })
     expect(n.titulo).toBe('Temperatura fora da faixa')
     expect(n.urgente).toBe(true)
+  })
+})
+
+describe('estoque baixo', () => {
+  const ins = (id: string, estoque: number, minimo: number) => ({ id, nome: `Insumo ${id}`, estoque, minimo, unidade: 'kg' })
+  it('não avisa quando não há insumo no mínimo', () => {
+    expect(alertaEstoqueBaixo([])).toBeNull()
+    expect(alertaEstoqueBaixo(undefined)).toBeNull()
+  })
+  it('avisa cada insumo no mínimo ou abaixo, com chave por insumo', () => {
+    const a = alertaEstoqueBaixo([ins('carne', 1.5, 1.5), ins('pao', 0.2, 1)])!
+    expect(a.grupo).toBe('estoque_baixo')
+    expect(a.itens.map((i) => i.chave)).toEqual(['estoque_baixo:carne', 'estoque_baixo:pao'])
+    expect(a.itens[0].texto).toContain('1,5 kg')
+  })
+  it('é urgente e usa a permissão de estoque', () => {
+    const a = alertaEstoqueBaixo([ins('carne', 1.2, 1.5)])!
+    const n = montarNotificacao(a)
+    expect(n.urgente).toBe(true)
+    expect(paraAparelho([a], 'gestor', null, new Set()).length).toBe(1)
+    expect(paraAparelho([a], 'operador', null, new Set()).length).toBe(0)
   })
 })
 

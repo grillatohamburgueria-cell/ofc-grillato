@@ -64,14 +64,14 @@ async function carregar(agora: Agora, rodada: Rodada): Promise<Dados> {
     sb.from("leituras_temperatura").select("id, equipamento_id, data, turno, valor, fora_faixa, registrado_em").gte("data", somarDias(dia, -1)),
   ]);
   const base: Dados = {
-    agora, contas: [], saldoEmpresa: null, limpeza: [], documentos: [], ultimaContagem: null,
+    agora, contas: [], saldoEmpresa: null, limpeza: [], documentos: [], ultimaContagem: null, estoqueBaixo: [],
     equipamentos: deve(equip, "equipamentos_frio") as Equipamento[],
     leituras: (deve(leit, "leituras_temperatura") as Leitura[]).map((l) => ({ ...l, valor: Number(l.valor) })),
   };
   if (rodada === "temperatura") return base;
 
   const inicioHoje = `${hoje}T00:00:00-03:00`;
-  const [pend, novos, bancos, tarefas, regs, docs, inv, ifood] = await Promise.all([
+  const [pend, novos, bancos, tarefas, regs, docs, inv, ifood, insumosRaw] = await Promise.all([
     sb.from("contas_a_pagar").select("id, descricao, valor, data_vencimento, status, origem, created_at").in("status", ["aberto", "atrasado"]).lte("data_vencimento", somarDias(hoje, 7)),
     sb.from("contas_a_pagar").select("id, descricao, valor, data_vencimento, status, origem, created_at").eq("origem", "email_dda").gte("created_at", inicioHoje),
     sb.from("contas_bancarias").select("saldo_atual, tipo, pessoal").eq("ativo", true),
@@ -83,7 +83,13 @@ async function carregar(agora: Agora, rodada: Rodada): Promise<Dados> {
     Number(hoje.slice(8, 10)) <= 7
       ? sb.from("ifood_relatorio_importacoes").select("competencia").gte("competencia", mesAnterior(hoje))
       : Promise.resolve({ data: null, error: null }),
+    sb.from("insumos").select("id, nome, estoque_atual, estoque_minimo, unidade_compra").eq("ativo", true).gt("estoque_minimo", 0),
   ]);
+
+  type InsumoRow = { id: string; nome: string; estoque_atual: number | null; estoque_minimo: number | null; unidade_compra: string | null };
+  const estoqueBaixo = (deve(insumosRaw, "insumos") as InsumoRow[])
+    .filter((i) => i.estoque_atual != null && i.estoque_minimo != null && Number(i.estoque_atual) <= Number(i.estoque_minimo))
+    .map((i) => ({ id: i.id, nome: i.nome, estoque: Number(i.estoque_atual), minimo: Number(i.estoque_minimo), unidade: i.unidade_compra ?? "un" }));
 
   type ContaRow = Omit<Conta, "criado_dia"> & { created_at: string | null };
   const porId = new Map<string, Conta>();
@@ -118,6 +124,7 @@ async function carregar(agora: Agora, rodada: Rodada): Promise<Dados> {
     limpeza,
     documentos: deve(docs, "documentos_validade") as Documento[],
     ultimaContagem: ultimaInv ? agoraEmSaoPaulo(new Date(ultimaInv)).dia : null,
+    estoqueBaixo,
     // Erro (ex.: tabela ainda não criada) = não sabe = não avisa. Fora do dia 1 a 7 também não avisa.
     ifoodImportados: ifood.error || !ifood.data ? null : (ifood.data as { competencia: string }[]).map((r) => String(r.competencia).slice(0, 10)),
   };
