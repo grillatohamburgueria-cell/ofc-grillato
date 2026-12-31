@@ -7,11 +7,11 @@ import { isDemo } from '../../lib/demo'
 import * as api from './api'
 import { formatarLinha } from './boleto'
 import {
-  agrupar, diasDeAtraso, ehCartao, diasEntre, indicadores, lerValor, sugerirPagamentos, valorEstimado,
+  agrupar, diasDeAtraso, ehCartao, ehInativa, diasEntre, indicadores, lerValor, sugerirPagamentos, valorEstimado,
   type Conta, type Movimento, type Sugestao,
 } from './regras'
 
-type Aba = 'a_vencer' | 'vencidos' | 'pagos'
+type Aba = 'a_vencer' | 'vencidos' | 'pagos' | 'inativas'
 type Aviso = { tom: 'ok' | 'red' | 'info'; texto: ReactNode } | null
 
 const FORMA: Record<string, string> = { cartao_credito: 'Cartão de crédito', boleto: 'Boleto', pix: 'Pix' }
@@ -69,7 +69,7 @@ export default function Boletos() {
     setAviso({ tom: r.baixadas ? 'ok' : 'info', texto: demo ? 'No modo demonstração a conferência com o extrato não é feita.' : `${r.baixadas} conta(s) baixada(s) pelo extrato. ${r.atrasadas} conta(s) passaram para vencidas.` })
   })
 
-  const lista = aba === 'a_vencer' ? grupos.aVencer : aba === 'vencidos' ? grupos.vencidos : grupos.pagos
+  const lista = aba === 'a_vencer' ? grupos.aVencer : aba === 'vencidos' ? grupos.vencidos : aba === 'inativas' ? grupos.inativas : grupos.pagos
   const cartao = aba === 'a_vencer' ? grupos.cartaoAVencer : aba === 'vencidos' ? grupos.cartaoVencidos : []
   const proximos = aba === 'a_vencer' ? lista.filter((c) => diasEntre(hoje, c.data_vencimento) <= 7) : []
   const depois = aba === 'a_vencer' ? lista.filter((c) => diasEntre(hoje, c.data_vencimento) > 7) : []
@@ -116,6 +116,7 @@ export default function Boletos() {
               ['a_vencer', 'A vencer', grupos.aVencer.length + grupos.cartaoAVencer.length],
               ['vencidos', 'Vencidos', grupos.vencidos.length + grupos.cartaoVencidos.length],
               ['pagos', 'Pagos', grupos.pagos.length],
+              ...(grupos.inativas.length || aba === 'inativas' ? [['inativas', 'Inativas', grupos.inativas.length]] as [Aba, string, number][] : []),
             ] as [Aba, string, number][]).map(([a, t, n]) => (
               <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)}>
                 {t} <span className={`ct-cont ${a === 'vencidos' && n ? 'red' : ''}`}>{n}</span>
@@ -141,6 +142,14 @@ export default function Boletos() {
           {aba === 'pagos' && (
             lista.length === 0 ? <Empty>Nenhum pagamento nos últimos 60 dias.</Empty> : (
               <Secao titulo="Pagos nos últimos 60 dias" total={lista.reduce((s, c) => s + c.valor, 0)}>{lista.map(item)}</Secao>
+            )
+          )}
+          {aba === 'inativas' && (
+            lista.length === 0 ? <Empty>Nenhuma conta pausada. Use “Ainda não ativo” numa conta para pausá-la até começar a pagar.</Empty> : (
+              <>
+                <Notice tone="info">Contas pausadas não contam como vencidas nem entram na projeção de caixa. Quando você começar a pagar de verdade, clique em “Ativar”.</Notice>
+                <Secao titulo="Contas pausadas (ainda não ativas)" total={lista.reduce((s, c) => s + c.valor, 0)}>{lista.map(item)}</Secao>
+              </>
             )
           )}
 
@@ -192,8 +201,9 @@ function ItemConta({ c, hoje, bancos, sugestao, mov, ocupado, onIgnorar, agir }:
   const [copiado, setCopiado] = useState<'ok' | 'erro' | null>(null)
 
   const pago = c.status === 'pago'
+  const inativa = ehInativa(c)
   const cartao = ehCartao(c)
-  const atraso = !pago ? diasDeAtraso(c, hoje) : 0
+  const atraso = !pago && !inativa ? diasDeAtraso(c, hoje) : 0
   const faltam = diasEntre(hoje, c.data_vencimento)
   const estimado = valorEstimado(c)
   const valorNovo = lerValor(valorTxt)
@@ -208,7 +218,7 @@ function ItemConta({ c, hoje, bancos, sugestao, mov, ocupado, onIgnorar, agir }:
     setTimeout(() => setCopiado(null), 2500)
   }
 
-  const classe = ['ct-item', pago ? 'pago' : atraso > 0 ? (cartao ? 'proximo' : 'vencido') : faltam <= 7 ? 'proximo' : ''].join(' ')
+  const classe = ['ct-item', inativa ? 'inativa' : pago ? 'pago' : atraso > 0 ? (cartao ? 'proximo' : 'vencido') : faltam <= 7 ? 'proximo' : ''].join(' ')
   return (
     <article className={classe}>
       <div className="ct-topo">
@@ -220,8 +230,9 @@ function ItemConta({ c, hoje, bancos, sugestao, mov, ocupado, onIgnorar, agir }:
           <div className="ct-selos">
             {!pago && atraso > 0 && cartao && <Badge tone="warn">Fatura de {c.data_vencimento.slice(5, 7)}/{c.data_vencimento.slice(0, 4)}: confirme se foi paga</Badge>}
             {!pago && atraso > 0 && !cartao && <Badge tone="red">{atraso === 1 ? '1 dia de atraso' : `${atraso} dias de atraso`}</Badge>}
-            {!pago && atraso === 0 && faltam === 0 && <Badge tone="warn">Vence hoje</Badge>}
-            {!pago && faltam > 0 && faltam <= 7 && <Badge tone="warn">{faltam === 1 ? 'Vence amanhã' : `Vence em ${faltam} dias`}</Badge>}
+            {!pago && !inativa && atraso === 0 && faltam === 0 && <Badge tone="warn">Vence hoje</Badge>}
+            {!pago && !inativa && faltam > 0 && faltam <= 7 && <Badge tone="warn">{faltam === 1 ? 'Vence amanhã' : `Vence em ${faltam} dias`}</Badge>}
+            {inativa && <Badge tone="mute">Pausada — ainda não ativa</Badge>}
             {estimado && <Badge tone="blue">Valor estimado</Badge>}
             {pago && c.pago_automaticamente && <Badge tone="ok">Baixa automática pelo extrato</Badge>}
             {pago && !c.pago_automaticamente && c.extrato_id && <Badge tone="ok">Confirmado no extrato</Badge>}
@@ -296,12 +307,18 @@ function ItemConta({ c, hoje, bancos, sugestao, mov, ocupado, onIgnorar, agir }:
 
       {modo === null && (
         <div className="ct-acoes">
-          {!pago && cartao && (
+          {!pago && !inativa && cartao && (
             <button className="btn" disabled={ocupado} onClick={() => agir(() => api.marcarPago(c.id, c.data_vencimento < hoje ? c.data_vencimento : hoje, null), `“${c.descricao}” marcada como paga na fatura.`)}>Paga na fatura</button>
           )}
-          {!pago && !cartao && <button className="btn" disabled={ocupado} onClick={() => { setDataPag(hoje); setModo('pagar') }}>Marcar como pago</button>}
+          {!pago && !inativa && !cartao && <button className="btn" disabled={ocupado} onClick={() => { setDataPag(hoje); setModo('pagar') }}>Marcar como pago</button>}
+          {inativa && <button className="btn" disabled={ocupado} onClick={() => agir(() => api.reativar(c), `“${c.descricao}” ativada. Agora ela entra nos totais e no caixa.`)}>Ativar</button>}
           {!pago && <button className="btn ghost" disabled={ocupado} onClick={() => { setValorTxt(String(c.valor).replace('.', ',')); setVenc(c.data_vencimento); setModo('editar') }}>Editar</button>}
           {pago && <button className="btn ghost" disabled={ocupado} onClick={() => agir(() => api.desfazerPagamento(c), `Pagamento de “${c.descricao}” desfeito.`)}>Desfazer pagamento</button>}
+          {!pago && !inativa && (
+            <button className="btn ghost" disabled={ocupado} onClick={() => {
+              if (confirm(`Pausar “${c.descricao}”? Ela some dos vencidos e do caixa até você clicar em “Ativar”. Use isso para contas do plano que você ainda não começou a pagar.`)) agir(() => api.inativar(c.id), `“${c.descricao}” pausada (ainda não ativa).`)
+            }}>Ainda não ativo</button>
+          )}
           <Link className="ct-hist" to={`/sistema/historico?tabela=contas_a_pagar&id=${encodeURIComponent(c.id)}`}>Histórico deste item</Link>
           {!pago && (
             <button className="btn ghost ct-cancelar" disabled={ocupado} onClick={() => {

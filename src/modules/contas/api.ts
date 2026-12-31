@@ -96,6 +96,12 @@ export const editar = (c: Conta, valor: number, vencimento: string) => atualizar
 
 export const cancelar = (id: string) => atualizar(id, { status: 'cancelado' })
 
+/** Pausa a conta: ainda não entrou em prática (ex.: custo fixo do plano). Sai dos totais e do caixa, mas continua guardada. */
+export const inativar = (id: string) => atualizar(id, { status: 'inativo' })
+
+/** Reativa uma conta pausada: volta para aberto ou atrasado conforme o vencimento. */
+export const reativar = (c: Conta) => atualizar(c.id, { status: c.data_vencimento < today() ? 'atrasado' : 'aberto' })
+
 /** Gera as contas fixas do mês atual e do próximo. Devolve quantas foram criadas. */
 export async function gerarFixas(): Promise<number> {
   if (isDemo()) return 0

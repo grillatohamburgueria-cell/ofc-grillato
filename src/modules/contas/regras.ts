@@ -1,7 +1,7 @@
 // Regras da tela "Boletos e contas" — funções puras (sem banco), testadas em regras.test.ts.
 import { addDays, parseYmd, ymd } from '../../lib/format'
 
-export type StatusConta = 'aberto' | 'atrasado' | 'pago' | 'cancelado'
+export type StatusConta = 'aberto' | 'atrasado' | 'pago' | 'cancelado' | 'inativo'
 export type Origem = 'manual' | 'boleto_foto' | 'boleto_pdf' | 'linha_digitavel' | 'nf' | 'fixo' | 'equipe'
 
 export type Conta = {
@@ -41,16 +41,20 @@ export const normalizar = (s: string | null | undefined) =>
 export const ehCartao = (c: Pick<Conta, 'forma_pagamento'>) => normalizar(c.forma_pagamento).includes('cart')
 
 /** Conta fixa ainda não paga: o valor veio do plano (estimado), não da fatura real. */
-export const valorEstimado = (c: Pick<Conta, 'origem' | 'status'>) => c.origem === 'fixo' && c.status !== 'pago' && c.status !== 'cancelado'
+export const valorEstimado = (c: Pick<Conta, 'origem' | 'status'>) => c.origem === 'fixo' && c.status !== 'pago' && c.status !== 'cancelado' && c.status !== 'inativo'
+
+/** Conta pausada: ainda não entrou em prática (ex.: custo fixo do plano que você ainda não começou a pagar). */
+export const ehInativa = (c: Pick<Conta, 'status'>) => c.status === 'inativo'
 
 export function diasEntre(de: string, ate: string): number {
   return Math.round((parseYmd(ate).getTime() - parseYmd(de).getTime()) / 86400000)
 }
 
-export type Situacao = 'a_vencer' | 'vencido' | 'pago' | 'cancelado'
+export type Situacao = 'a_vencer' | 'vencido' | 'pago' | 'cancelado' | 'inativo'
 export function situacao(c: Pick<Conta, 'status' | 'data_vencimento'>, hoje: string): Situacao {
   if (c.status === 'pago') return 'pago'
   if (c.status === 'cancelado') return 'cancelado'
+  if (c.status === 'inativo') return 'inativo'
   if (c.status === 'atrasado' || c.data_vencimento < hoje) return 'vencido'
   return 'a_vencer'
 }
@@ -62,23 +66,26 @@ export type Grupos = {
   aVencer: Conta[]
   vencidos: Conta[]
   pagos: Conta[]
+  inativas: Conta[]
   cartaoAVencer: Conta[]
   cartaoVencidos: Conta[]
 }
 
 /** Separa as contas nas abas. Pagos: últimos 60 dias (pela data de pagamento, ou vencimento se faltar). */
 export function agrupar(contas: Conta[], hoje: string): Grupos {
-  const g: Grupos = { aVencer: [], vencidos: [], pagos: [], cartaoAVencer: [], cartaoVencidos: [] }
+  const g: Grupos = { aVencer: [], vencidos: [], pagos: [], inativas: [], cartaoAVencer: [], cartaoVencidos: [] }
   const limitePagos = addDays(hoje, -60)
   for (const c of contas) {
     const s = situacao(c, hoje)
     if (s === 'pago') {
       if ((c.data_pagamento ?? c.data_vencimento) >= limitePagos) g.pagos.push(c)
-    } else if (s === 'a_vencer') (ehCartao(c) ? g.cartaoAVencer : g.aVencer).push(c)
+    } else if (s === 'inativo') g.inativas.push(c)
+    else if (s === 'a_vencer') (ehCartao(c) ? g.cartaoAVencer : g.aVencer).push(c)
     else if (s === 'vencido') (ehCartao(c) ? g.cartaoVencidos : g.vencidos).push(c)
   }
   g.aVencer.sort(porVencimento)
   g.vencidos.sort(porVencimento)
+  g.inativas.sort(porVencimento)
   g.cartaoAVencer.sort(porVencimento)
   g.cartaoVencidos.sort(porVencimento)
   g.pagos.sort((a, b) => (b.data_pagamento ?? b.data_vencimento).localeCompare(a.data_pagamento ?? a.data_vencimento))
@@ -106,7 +113,7 @@ export function indicadores(contas: Conta[], hoje: string): Indicadores {
       if ((c.data_pagamento ?? '').slice(0, 7) === mes) { r.pagoMes += c.valor; r.qtdPagoMes++ }
       continue
     }
-    if (s === 'cancelado') continue
+    if (s === 'cancelado' || s === 'inativo') continue
     if (ehCartao(c)) { r.cartaoAberto += c.valor; r.qtdCartao++; continue }
     if (s === 'vencido') { r.vencido += c.valor; r.qtdVencido++; continue }
     if (c.data_vencimento <= d7) { r.vencer7 += c.valor; r.qtd7++ }

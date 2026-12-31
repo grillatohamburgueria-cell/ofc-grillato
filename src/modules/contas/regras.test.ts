@@ -55,6 +55,28 @@ describe('situação e grupos', () => {
     expect(valorEstimado({ origem: 'fixo', status: 'aberto' })).toBe(true)
     expect(valorEstimado({ origem: 'fixo', status: 'pago' })).toBe(false)
     expect(valorEstimado({ origem: 'manual', status: 'aberto' })).toBe(false)
+    expect(valorEstimado({ origem: 'fixo', status: 'inativo' })).toBe(false)
+  })
+  it('conta inativa (pausada) sai dos vencidos, do a vencer e dos totais', () => {
+    // vencimento passado, mas pausada: não é vencido
+    expect(situacao(conta({ status: 'inativo', data_vencimento: '2026-12-01' }), HOJE)).toBe('inativo')
+    const g = agrupar([
+      conta({ status: 'inativo', data_vencimento: '2026-12-01' }),
+      conta({ status: 'inativo', data_vencimento: '2026-12-25' }),
+      conta({ data_vencimento: '2026-12-10' }),
+    ], HOJE)
+    expect(g.inativas).toHaveLength(2)
+    expect(g.vencidos).toHaveLength(1)
+    expect(g.aVencer).toHaveLength(0)
+    // não entra em nenhum total
+    const ind = indicadores([
+      conta({ status: 'inativo', valor: 999, data_vencimento: '2026-12-01' }),
+      conta({ status: 'inativo', valor: 999, data_vencimento: '2026-12-25' }),
+    ], HOJE)
+    expect(ind.vencido).toBe(0)
+    expect(ind.vencer7).toBe(0)
+    expect(ind.vencer30).toBe(0)
+    expect(ind.qtdVencido).toBe(0)
   })
 })
 

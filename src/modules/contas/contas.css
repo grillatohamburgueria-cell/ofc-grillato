@@ -33,6 +33,9 @@
 .ct-item.vencido::before { width: 5px; background: linear-gradient(180deg, #ff5a3c, #c9180f); }
 .ct-item.vencido { background: linear-gradient(160deg, light-dark(rgba(255, 236, 233, 0.85), rgba(70, 22, 19, 0.45)), var(--panel)); border-color: light-dark(rgba(232, 37, 26, 0.25), rgba(232, 37, 26, 0.3)); }
 .ct-item.pago::before { background: var(--ok); }
+.ct-item.inativa::before { background: var(--mute); }
+.ct-item.inativa { opacity: 0.72; }
+.ct-item.inativa .ct-valor .num { color: var(--mute); }
 
 .ct-topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .ct-info { min-width: 0; display: grid; gap: 3px; }
