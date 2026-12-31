@@ -7,6 +7,21 @@ import { StatusBadge, useBaseCmv } from './ui'
 
 type Filtro = 'todos' | 'problema' | 'sem_ficha' | 'estimado'
 
+const TIPOS = ['Lanche', 'Combo', 'Porção', 'Bebida', 'Adicional'] as const
+type TipoProduto = (typeof TIPOS)[number]
+type TipoF = 'todos' | TipoProduto
+const PLURAL: Record<TipoProduto, string> = { Lanche: 'Lanches', Combo: 'Combos', Porção: 'Porções', Bebida: 'Bebidas', Adicional: 'Adicionais' }
+
+/** Classifica o produto pelo nome (o cadastro vem sem categoria). */
+export function tipoDe(nome: string): TipoProduto {
+  const n = (nome ?? '').toLowerCase()
+  if (n.startsWith('combo')) return 'Combo'
+  if (n.includes('batata')) return 'Porção'
+  if (/grillato|chicken power|smash/.test(n)) return 'Lanche'
+  if (/refri|coca|á?gua|agua|suco|guaran/.test(n)) return 'Bebida'
+  return 'Adicional'
+}
+
 export function CmvValor({ r }: { r: ResultadoCmv }) {
   if (r.cmv == null) return <span className="cmv-mute">—</span>
   if (!r.completo) return <span title={`Faltam custos de ${r.itensSemCusto} ingrediente(s): o CMV real é maior`}>≥ {money(r.cmv)}</span>
@@ -17,6 +32,7 @@ export default function Fichas() {
   const { data, error, loading, idx } = useBaseCmv()
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [tipo, setTipo] = useState<TipoF>('todos')
   const [inativos, setInativos] = useState(false)
 
   const linhas = useMemo(() => {
@@ -42,10 +58,13 @@ export default function Fichas() {
     semFicha: linhas.filter((l) => l.r.status === 'sem_ficha').length,
   }
   const q = busca.trim().toLowerCase()
+  const porTipo = (nome: string) => (tipo === 'todos' ? true : tipoDe(nome) === tipo)
+  const contTipo = TIPOS.map((t) => ({ t, n: linhas.filter((l) => tipoDe(l.p.nome) === t).length })).filter((x) => x.n)
   const visiveis = linhas
     .filter((l) => !q || l.p.nome.toLowerCase().includes(q) || (l.p.categoria ?? '').toLowerCase().includes(q))
     .filter((l) => filtro === 'todos' || (filtro === 'sem_ficha' ? l.r.status === 'sem_ficha' : filtro === 'estimado' ? l.r.itensEstimados > 0 : l.r.status !== 'confiavel'))
-    .sort((a, b) => (a.p.categoria ?? '').localeCompare(b.p.categoria ?? '') || a.p.nome.localeCompare(b.p.nome))
+    .filter((l) => porTipo(l.p.nome))
+    .sort((a, b) => TIPOS.indexOf(tipoDe(a.p.nome)) - TIPOS.indexOf(tipoDe(b.p.nome)) || a.p.nome.localeCompare(b.p.nome))
 
   return (
     <div className="cmv">
@@ -69,6 +88,12 @@ export default function Fichas() {
               <option value="sem_ficha">Sem ficha técnica</option>
             </select>
           </label>
+          <label className="field"><span>Tipo</span>
+            <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoF)}>
+              <option value="todos">Todos os tipos</option>
+              {contTipo.map(({ t, n }) => <option key={t} value={t}>{PLURAL[t]} ({n})</option>)}
+            </select>
+          </label>
           <label className="cmv-check"><input type="checkbox" checked={inativos} onChange={(e) => setInativos(e.target.checked)} /> Incluir inativos</label>
         </div>
         {!visiveis.length ? <Empty>Nenhum produto com esse filtro.</Empty> : (
@@ -82,7 +107,7 @@ export default function Fichas() {
                   <tr key={p.id}>
                     <td>
                       <Link to={`/cmv/fichas/${p.id}`}><b>{p.nome}</b></Link>
-                      <small className="cmv-sub">{p.categoria ?? 'Sem categoria'}{!p.ativo && ' · inativo'}{versao ? ` · versão ${versao.numero} de ${dateBR(versao.publicadaEm)}` : r.status !== 'sem_ficha' ? ' · nunca publicada' : ''}</small>
+                      <small className="cmv-sub">{p.categoria ?? tipoDe(p.nome)}{!p.ativo && ' · inativo'}{versao ? ` · versão ${versao.numero} de ${dateBR(versao.publicadaEm)}` : r.status !== 'sem_ficha' ? ' · nunca publicada' : ''}</small>
                     </td>
                     <td className="r">{money(p.precoVenda)}</td>
                     <td className="r"><CmvValor r={r} /></td>
